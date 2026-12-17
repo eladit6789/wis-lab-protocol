@@ -2,6 +2,7 @@
 <!DOCTYPE html>
 <html>
 <head>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ reagent_name }} Experiment Setup</title>
 
     <style>
@@ -103,6 +104,7 @@
             margin-top: 15px;
         }
     </style>
+    <link rel="stylesheet" href="{{ url_for('static', filename='site.css') }}">
 </head>
 
 <body data-method-id="{{ method_id }}"
@@ -111,6 +113,7 @@
       data-has-error="{{ 'true' if error_message else 'false' }}"
       data-request-method="{{ request.method }}">
 
+    {% include "site_nav.html" %}
     <h1>{{ reagent_name }} Experiment Setup</h1>
     <p>Use the edit buttons to return to earlier steps. Your draft is kept in this browser tab.</p>
     <p><a href="/experiment">Back to experiment builder</a> (generate and add this protocol first to include it).</p>

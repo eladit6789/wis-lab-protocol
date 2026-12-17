@@ -80,9 +80,11 @@
             }
         }
     </style>
+    <link rel="stylesheet" href="{{ url_for('static', filename='site.css') }}">
 </head>
 
 <body>
+    {% include "site_nav.html" %}
     <header>
         <h1>{{ protocol_name }}</h1>
         <p>Cell Transfection - {{ reagent_name }}</p>

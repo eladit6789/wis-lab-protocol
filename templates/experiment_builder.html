@@ -5,70 +5,144 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Build an Experiment - LabProtocol</title>
     <style>
-        body { font-family: Arial, sans-serif; background: #f4f6f9; color: #263445; margin: 0; }
-        header { background: #243b53; color: white; text-align: center; padding: 25px; }
-        main { max-width: 900px; margin: 30px auto; padding: 20px; }
-        section { background: white; border-radius: 8px; padding: 20px; margin-bottom: 20px; }
-        label { display: block; font-weight: bold; margin-top: 12px; }
-        input, textarea, select { box-sizing: border-box; font: inherit; padding: 8px; max-width: 100%; }
-        input[type=text], textarea { width: 100%; }
-        textarea { min-height: 80px; resize: vertical; }
-        button, .button { font: inherit; cursor: pointer; background: #2878a8; border: 0; border-radius: 5px; color: white; padding: 10px 14px; margin: 6px 6px 0 0; }
+        .builder-page { margin: 0; background: var(--lab-background); color: var(--lab-ink); font: 16px/1.5 "Segoe UI", Arial, sans-serif; }
+        .builder-page *, .builder-page *::before, .builder-page *::after { box-sizing: border-box; }
+        .builder-main { max-width: 1060px; margin: 0 auto; padding: 44px 28px 72px; }
+        .builder-hero { margin-bottom: 28px; }
+        .builder-hero h1 { margin: 8px 0 10px; font-size: clamp(2rem, 4vw, 3rem); letter-spacing: -0.04em; line-height: 1.1; }
+        .builder-hero p { color: var(--lab-muted); margin: 0; max-width: 65ch; }
+        .builder-back { display: inline-block; margin-bottom: 28px; color: var(--lab-accent-dark); font-weight: 600; text-decoration: none; }
+        .builder-back:hover { text-decoration: underline; }
+        .builder-section { background: white; border: 1px solid var(--lab-border); border-radius: 12px; padding: 28px; margin-bottom: 20px; box-shadow: 0 4px 16px rgba(32, 57, 74, 0.04); }
+        .builder-section-heading { display: flex; align-items: flex-start; gap: 14px; margin-bottom: 22px; }
+        .builder-section-number { flex: 0 0 38px; display: grid; place-items: center; height: 38px; border-radius: 10px; background: #e7f2f1; color: var(--lab-accent-dark); font-size: 0.85rem; font-weight: 700; }
+        .builder-section-heading h2 { margin: 0; font-size: 1.25rem; letter-spacing: -0.02em; }
+        .builder-section-heading p { color: var(--lab-muted); margin: 3px 0 0; }
+        .builder-page label { display: block; color: var(--lab-ink); font-weight: 600; margin-top: 16px; }
+        .builder-page input, .builder-page textarea, .builder-page select { font: inherit; max-width: 100%; padding: 10px 12px; border: 1px solid #b8cbce; border-radius: 7px; color: var(--lab-ink); background: white; }
+        .builder-page input[type=text], .builder-page textarea { display: block; width: 100%; margin-top: 6px; }
+        .builder-page textarea { min-height: 96px; resize: vertical; }
+        .builder-page select { display: block; margin-top: 6px; }
+        .builder-page button { font: 600 0.95rem/1.3 "Segoe UI", Arial, sans-serif; cursor: pointer; background: var(--lab-accent); border: 1px solid var(--lab-accent); border-radius: 7px; color: white; padding: 10px 14px; margin: 8px 6px 0 0; }
+        .builder-page button:hover:not(:disabled) { background: var(--lab-accent-dark); border-color: var(--lab-accent-dark); }
+        .builder-page button:disabled { opacity: 0.5; cursor: not-allowed; }
+        .builder-page :is(a, button, input, select, textarea):focus-visible { outline: 3px solid #d88a21; outline-offset: 3px; }
+        .builder-page input:focus, .builder-page textarea:focus, .builder-page select:focus { border-color: var(--lab-accent); }
+        .builder-page .secondary-button { background: white; border-color: #b8cbce; color: var(--lab-accent-dark); }
+        .builder-page button.secondary-button:hover:not(:disabled) { background: #e7f2f1; border-color: var(--lab-accent); color: var(--lab-accent-dark); }
+        .builder-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; margin-top: 18px; }
+        .builder-action { display: flex; flex-direction: column; align-items: flex-start; border: 1px solid var(--lab-border); border-radius: 9px; background: #f8fbfb; padding: 16px; }
+        .builder-action h3 { font-size: 1rem; margin: 0; }
+        .builder-action p { color: var(--lab-muted); font-size: 0.9rem; margin: 6px 0 12px; flex: 1; }
+        .builder-action label { margin-top: 0; }
+        .builder-action select { width: 100%; }
+        .builder-action button { margin-top: 12px; }
+        .builder-action label + select { margin-bottom: 0; }
+        .builder-file-actions { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+        .builder-file-actions + .builder-file-actions { margin-top: 18px; }
+        .builder-file-actions button { margin: 0; }
+        .builder-file-actions label { margin: 0; }
+        .builder-file-actions input { display: block; margin-top: 6px; width: 100%; }
+        .builder-file-actions .file-field { flex: 1 1 240px; min-width: 0; }
+        #steps { color: var(--lab-muted); }
         .list-input-row { display: flex; align-items: flex-end; gap: 8px; }
         .list-input-row label { flex: 1; min-width: 0; }
         .list-input-row button { flex-shrink: 0; margin: 0; }
-        .step { border: 1px solid #d5dce5; border-radius: 6px; padding: 15px; margin: 12px 0; }
-        .warning { background: #fff4d6; border: 1px solid #e6c46a; padding: 12px; }
-        .error { background: #fce8e6; border: 1px solid #f4aaaa; padding: 12px; }
-        .success { background: #e5f5ec; border: 1px solid #9accae; padding: 12px; }
-        .plate { border-top: 1px solid #d5dce5; margin-top: 20px; }
+        .step { color: var(--lab-ink); border: 1px solid var(--lab-border); border-radius: 9px; padding: 18px; margin: 12px 0; background: #fbfdfd; }
+        .step h3 { margin: 0 0 10px; font-size: 1.05rem; }
+        .step p { color: var(--lab-muted); }
+        .warning, .error, .success { border: 1px solid; border-radius: 8px; padding: 14px 16px; margin: 0 0 20px; }
+        .warning { background: #fff9eb; border-color: #ead59e; color: #694d17; }
+        .error { background: #fce8e6; border-color: #f4aaaa; color: #842e29; }
+        .success { background: #e5f5ec; border-color: #9accae; color: #245c3a; }
+        .plate { border-top: 1px solid var(--lab-border); margin-top: 20px; }
         .plate-grid { overflow-x: auto; margin: 12px 0; }
         .plate-grid table { border-collapse: collapse; }
         .plate-grid th, .plate-grid td { border: 1px solid #d5dce5; padding: 2px; text-align: center; }
-        .plate-grid button { margin: 0; padding: 5px; background: #e8f0f7; color: #263445; }
+        .builder-page .plate-grid button { margin: 0; padding: 5px; background: #e8f0f7; border-color: transparent; color: var(--lab-ink); }
+        .builder-page .plate-grid button:hover:not(:disabled) { background: #d7e9e9; border-color: #9ebfc1; }
         .plate-grid .well { min-width: 70px; min-height: 46px; white-space: pre-line; font-size: 0.75rem; user-select: none; -webkit-user-select: none; }
-        .plate-grid .well.assigned { background: #c9e6d6; }
+        .builder-page .plate-grid .well.assigned { background: #c9e6d6; }
         .plate-grid .well[aria-pressed=true] { outline: 3px solid #b65c00; outline-offset: -3px; }
+        @media (max-width: 600px) {
+            .builder-main { padding: 30px 16px 48px; }
+            .builder-section { padding: 20px; }
+            .builder-file-actions { align-items: stretch; flex-direction: column; }
+            .builder-file-actions .file-field { flex-basis: auto; }
+        }
     </style>
+    <link rel="stylesheet" href="{{ url_for('static', filename='site.css') }}">
 </head>
-<body>
-    <header><h1>Build an Experiment</h1></header>
-    <main>
-        <p><a href="/new-protocol">Back to protocol selection</a></p>
+<body class="builder-page">
+    {% include "site_nav.html" %}
+    <main class="builder-main">
+        <a class="builder-back" href="/new-protocol">&larr; Back to protocols</a>
+        <div class="builder-hero">
+            <div class="directory-eyebrow">Experiment builder</div>
+            <h1>Build an experiment.</h1>
+            <p>Bring your experiment details and ordered steps together in one place.</p>
+        </div>
         <p class="warning">Review each step and confirm compatibility between steps before use.
             Custom steps are written by you and are not verified by the app.</p>
         <div id="message" class="error" role="alert" hidden></div>
-        <section>
-            <h2>Experiment details</h2>
+        <section class="builder-section">
+            <div class="builder-section-heading">
+                <span class="builder-section-number" aria-hidden="true">01</span>
+                <div><h2>Experiment details</h2><p>Give your experiment a clear starting point.</p></div>
+            </div>
             <label for="name">Name</label><input id="name" type="text">
             <label for="background">Background and Aim</label><textarea id="background"></textarea>
             <label for="method">Overall method</label><textarea id="method"></textarea>
         </section>
-        <section>
-            <h2>Ordered steps</h2>
+        <section class="builder-section">
+            <div class="builder-section-heading">
+                <span class="builder-section-number" aria-hidden="true">02</span>
+                <div><h2>Ordered steps</h2><p>Add and arrange the steps in your workflow.</p></div>
+            </div>
             <div id="steps"></div>
-            <p><button type="button" id="add-plate-layout">Add plate layout</button>
-                Define cell types and treatments, then assign them to wells.</p>
-            <label for="transfection-method">Add a transfection protocol</label>
-            <select id="transfection-method">
-                <option value="jetprime">JetPRIME</option>
-                <option value="lipofectamine">Lipofectamine 2000</option>
-                <option value="hbs">HBS / CaCl2</option>
-                <option value="jetpei">jetPEI / PEI</option>
-            </select>
-            <button type="button" id="add-transfection">Configure transfection</button>
-            <p><button type="button" id="add-custom">Add custom step</button>
-                Use custom steps for methods not yet available, such as lysis, RNA isolation or PCR.</p>
+            <div class="builder-actions">
+                <div class="builder-action">
+                    <h3>Plate layout</h3>
+                    <p>Define cell types and treatments, then assign them to wells.</p>
+                    <button type="button" id="add-plate-layout" class="secondary-button">Add plate layout</button>
+                </div>
+                <div class="builder-action">
+                    <h3>Transfection protocol</h3>
+                    <p>Choose and configure a transfection method.</p>
+                    <label for="transfection-method">Method</label>
+                    <select id="transfection-method">
+                        <option value="jetprime">JetPRIME</option>
+                        <option value="lipofectamine">Lipofectamine 2000</option>
+                        <option value="hbs">HBS / CaCl2</option>
+                        <option value="jetpei">jetPEI / PEI</option>
+                    </select>
+                    <button type="button" id="add-transfection" class="secondary-button">Configure transfection</button>
+                </div>
+                <div class="builder-action">
+                    <h3>Custom step</h3>
+                    <p>Add your own instructions for methods such as lysis, RNA isolation or PCR.</p>
+                    <button type="button" id="add-custom" class="secondary-button">Add custom step</button>
+                </div>
+            </div>
         </section>
-        <section>
-            <h2>Save and export</h2>
+        <section class="builder-section">
+            <div class="builder-section-heading">
+                <span class="builder-section-number" aria-hidden="true">03</span>
+                <div><h2>Save and export</h2><p>Keep an editable draft or download your document.</p></div>
+            </div>
             <p>The working draft stays in this browser tab. Save an editable file to keep it or move it to another browser.
                 Reopened transfection steps are recalculated using the current app version; review them before use.</p>
-            <button type="button" id="save-file">Save editable experiment file</button>
-            <label for="open-file">Open an experiment file</label>
-            <input id="open-file" type="file" accept=".json,application/json">
-            <p><button type="button" id="download-word">Download combined Word document</button></p>
-            <button type="button" id="new-experiment">Start a new experiment</button>
+            <div class="builder-file-actions">
+                <button type="button" id="save-file" class="secondary-button">Save editable experiment file</button>
+                <div class="file-field">
+                    <label for="open-file">Open an experiment file</label>
+                    <input id="open-file" type="file" accept=".json,application/json">
+                </div>
+            </div>
+            <div class="builder-file-actions">
+                <button type="button" id="download-word">Download combined Word document</button>
+                <button type="button" id="new-experiment" class="secondary-button">Start a new experiment</button>
+            </div>
         </section>
     </main>
     <script id="plate-formats" type="application/json">{{ plate_formats|tojson }}</script>

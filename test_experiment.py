@@ -16,6 +16,37 @@ class ExperimentBuilderTests(unittest.TestCase):
             "aim": "Measure reporter", "method": "Overall plan", "steps": []
         }
 
+    def test_navigation_is_available_and_marks_current_section(self):
+        pages = {
+            "/": ("/", "Home"),
+            "/new-protocol": ("/new-protocol", "Protocols"),
+            "/experiment": ("/experiment", "Experiment builder"),
+            "/transfection/jetprime": ("/new-protocol", "Protocols"),
+            "/cdna": ("/new-protocol", "Protocols"),
+            "/rna-isolation/direct-zol": ("/new-protocol", "Protocols"),
+            "/dilution": ("/dilution", "Dilution calculator"),
+        }
+        for path, (active_path, label) in pages.items():
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertEqual(response.status_code, 200)
+                html = response.get_data(as_text=True)
+                self.assertIn('aria-label="Main navigation"', html)
+                self.assertIn(
+                    f'href="{active_path}" aria-current="page">{label}</a>',
+                    html
+                )
+                self.assertIn('href="/static/site.css"', html)
+
+    def test_protocol_directory_links_to_all_methods(self):
+        response = self.client.get("/new-protocol")
+        html = response.get_data(as_text=True)
+        for path in ("/transfection/jetprime", "/transfection/lipofectamine",
+                     "/transfection/hbs", "/transfection/jetpei", "/cdna",
+                     "/rna-isolation/direct-zol", "/experiment"):
+            with self.subTest(path=path):
+                self.assertIn(f'href="{path}"', html)
+
     def transfection_step(self, method):
         source = test_hbs.HbsRouteTests()
         source.setUp()

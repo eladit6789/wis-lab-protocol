@@ -20,8 +20,10 @@
         li { margin-bottom: 10px; }
         @media (max-width: 600px) { main { margin: 15px; padding: 18px; } th, td { padding: 6px; } }
     </style>
+    <link rel="stylesheet" href="{{ url_for('static', filename='site.css') }}">
 </head>
 <body>
+    {% include "site_nav.html" %}
     <header>
         <h1>RNA Isolation: Direct-zol Miniprep</h1>
         <p>For samples already lysed in TRIzol or a compatible reagent</p>

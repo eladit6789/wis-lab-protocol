@@ -379,9 +379,11 @@
             background-color: #c0392b;
         }
     </style>
+    <link rel="stylesheet" href="{{ url_for('static', filename='site.css') }}">
 </head>
 
-<body>
+<body class="lab-dilution">
+    {% include "site_nav.html" %}
     <header>
         <h1>Nucleic Acid Dilution Calculator</h1>
         <p>Calculate dilution volumes using the c1v1 = c2v2 formula</p>

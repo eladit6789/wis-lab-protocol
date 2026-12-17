@@ -55,7 +55,7 @@ Always review generated calculations, reagent details, and procedures against th
 Use the hosted application on Render: **[Open LabProtocol](https://wis-python-course-assignments.onrender.com/)**.
 
 1. **Build a complete experiment (Experiment Builder):**
-   * From the home page, select **Create New Protocol** → **Build a complete experiment**.
+   * From the home page, select **Open experiment builder**.
    * Enter your experiment's name, background/aims, and overall method.
    * Add a **plate layout**, configure a **transfection protocol**, or add **custom steps** describing additional procedures from existing protocols in the order you need.
    * Save an **editable experiment file** to keep or move your draft, or download a **combined Word document**.

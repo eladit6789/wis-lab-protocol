@@ -52,8 +52,10 @@
             .row-2col { grid-template-columns: 1fr; }
         }
     </style>
+    <link rel="stylesheet" href="{{ url_for('static', filename='site.css') }}">
 </head>
-<body>
+<body class="lab-cdna">
+    {% include "site_nav.html" %}
     <div class="container">
         <div class="header">
             <h1>cDNA Synthesis Protocol</h1>

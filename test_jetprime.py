@@ -182,9 +182,8 @@ class JetPrimeRouteTests(unittest.TestCase):
     def test_transfection_category_links_to_all_methods(self):
         for path in ("/", "/new-protocol"):
             page = self.client.get(path)
-            self.assertIn(b"<details", page.data)
-            self.assertIn(b"<summary>Cell Transfection</summary>", page.data)
-            choices = page.data.split(b"<summary>Cell Transfection</summary>", 1)[1].split(b"</details>", 1)[0]
+            self.assertIn(b"<h3>Cell transfection</h3>", page.data)
+            choices = page.data.split(b"<h3>Cell transfection</h3>", 1)[1].split(b"</article>", 1)[0]
             for method in ("jetprime", "lipofectamine", "hbs", "jetpei"):
                 with self.subTest(path=path, method=method):
                     self.assertIn(f'href="/transfection/{method}"'.encode(), choices)

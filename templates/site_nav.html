@@ -1,0 +1,11 @@
+<nav class="site-nav" aria-label="Main navigation">
+    <div class="site-nav__inner">
+        <a class="site-nav__brand" href="{{ url_for('home') }}">Lab<span>Protocol</span></a>
+        <div class="site-nav__links">
+            <a href="{{ url_for('home') }}"{% if request.path == '/' %} aria-current="page"{% endif %}>Home</a>
+            <a href="{{ url_for('experiment_builder') }}"{% if request.path == '/experiment' %} aria-current="page"{% endif %}>Experiment builder</a>
+            <a href="{{ url_for('new_protocol') }}"{% if request.path == '/new-protocol' or request.path.startswith('/transfection/') or request.path in ['/jetprime', '/lipofectamine', '/cdna', '/rna-isolation/direct-zol'] %} aria-current="page"{% endif %}>Protocols</a>
+            <a href="{{ url_for('nucleic_acid_dilution') }}"{% if request.path == '/dilution' %} aria-current="page"{% endif %}>Dilution calculator</a>
+        </div>
+    </div>
+</nav>
