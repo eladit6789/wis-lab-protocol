@@ -1,0 +1,223 @@
+"""Tests for nucleic acid dilution calculations."""
+import unittest
+from dilution_calculations import DilutionCalculations, DilutionCalculationError
+
+
+class DilutionCalculationTests(unittest.TestCase):
+    """Test dilution calculation logic."""
+
+    def test_calculation_error_on_empty_samples(self):
+        """Reject empty sample list."""
+        with self.assertRaises(DilutionCalculationError):
+            DilutionCalculations([])
+
+    def test_calculation_error_on_missing_sample_keys(self):
+        """Reject samples missing required keys."""
+        with self.assertRaises(DilutionCalculationError):
+            DilutionCalculations([{"name": "sample1", "c1": 100}])
+
+    def test_calculation_error_on_invalid_concentration(self):
+        """Reject non-numeric concentrations."""
+        with self.assertRaises(DilutionCalculationError):
+            DilutionCalculations([{
+                "name": "sample1",
+                "c1": "invalid",
+                "v2": 100,
+                "c2": 10
+            }])
+
+    def test_calculation_error_on_zero_concentration(self):
+        """Reject zero or negative concentrations."""
+        with self.assertRaises(DilutionCalculationError):
+            DilutionCalculations([{
+                "name": "sample1",
+                "c1": 0,
+                "v2": 100,
+                "c2": 10
+            }])
+
+    def test_calculation_error_on_zero_volume(self):
+        """Reject zero or negative volumes."""
+        with self.assertRaises(DilutionCalculationError):
+            DilutionCalculations([{
+                "name": "sample1",
+                "c1": 100,
+                "v2": 0,
+                "c2": 10
+            }])
+
+    def test_calculation_error_on_final_concentration_exceeds_initial(self):
+        """Reject when c2 > c1 (impossible dilution)."""
+        with self.assertRaises(DilutionCalculationError):
+            DilutionCalculations([{
+                "name": "sample1",
+                "c1": 10,
+                "v2": 100,
+                "c2": 20
+            }])
+
+    def test_simple_dilution_1_to_10(self):
+        """Test 1:10 dilution (100 ng/µL to 10 ng/µL)."""
+        calc = DilutionCalculations([{
+            "name": "sample1",
+            "c1": 100,
+            "v2": 100,
+            "c2": 10
+        }])
+        result = calc.calculate_all_dilutions()[0]
+        
+        self.assertEqual(result["v1_stock"], 10)
+        self.assertEqual(result["v_ddw"], 90)
+        self.assertEqual(result["total_volume"], 100)
+        self.assertEqual(result["dilution_ratio"], 10)
+
+    def test_dilution_1_to_5(self):
+        """Test 1:5 dilution (50 ng/µL to 10 ng/µL in 50 µL total)."""
+        calc = DilutionCalculations([{
+            "name": "sample1",
+            "c1": 50,
+            "v2": 50,
+            "c2": 10
+        }])
+        result = calc.calculate_all_dilutions()[0]
+        
+        self.assertEqual(result["v1_stock"], 10)
+        self.assertEqual(result["v_ddw"], 40)
+        self.assertEqual(result["total_volume"], 50)
+        self.assertEqual(result["dilution_ratio"], 5)
+
+    def test_dilution_with_fractional_volumes(self):
+        """Test dilution that results in fractional volumes."""
+        calc = DilutionCalculations([{
+            "name": "sample1",
+            "c1": 100,
+            "v2": 100,
+            "c2": 7
+        }])
+        result = calc.calculate_all_dilutions()[0]
+        
+        self.assertEqual(result["v1_stock"], 7)
+        self.assertEqual(result["v_ddw"], 93)
+        self.assertEqual(result["total_volume"], 100)
+        self.assertAlmostEqual(result["dilution_ratio"], 14.29, places=1)
+
+    def test_multiple_samples(self):
+        """Test calculations for multiple samples with different dilutions."""
+        samples = [
+            {"name": "RNA_1", "c1": 100, "v2": 100, "c2": 10},
+            {"name": "RNA_2", "c1": 200, "v2": 50, "c2": 20},
+            {"name": "DNA_1", "c1": 500, "v2": 200, "c2": 50}
+        ]
+        calc = DilutionCalculations(samples)
+        results = calc.calculate_all_dilutions()
+        
+        self.assertEqual(len(results), 3)
+        self.assertEqual(results[0]["name"], "RNA_1")
+        self.assertEqual(results[1]["name"], "RNA_2")
+        self.assertEqual(results[2]["name"], "DNA_1")
+
+    def test_dilution_ratio_text_format(self):
+        """Test that dilution ratio is formatted correctly."""
+        calc = DilutionCalculations([{
+            "name": "sample1",
+            "c1": 100,
+            "v2": 100,
+            "c2": 10
+        }])
+        result = calc.calculate_all_dilutions()[0]
+        
+        self.assertEqual(result["dilution_ratio_text"], "1:9")
+
+    def test_no_dilution_needed(self):
+        """Test when c1 == c2 (no dilution needed)."""
+        calc = DilutionCalculations([{
+            "name": "sample1",
+            "c1": 50,
+            "v2": 100,
+            "c2": 50
+        }])
+        result = calc.calculate_all_dilutions()[0]
+        
+        self.assertEqual(result["v1_stock"], 100)
+        self.assertEqual(result["v_ddw"], 0)
+        self.assertEqual(result["dilution_ratio"], 1)
+
+    def test_summarize_includes_all_samples(self):
+        """Test that summarize returns all samples with dilution info."""
+        samples = [
+            {"name": "S1", "c1": 100, "v2": 100, "c2": 10},
+            {"name": "S2", "c1": 200, "v2": 50, "c2": 20}
+        ]
+        calc = DilutionCalculations(samples)
+        summary = calc.summarize()
+        
+        self.assertEqual(summary["num_samples"], 2)
+        self.assertEqual(len(summary["dilutions"]), 2)
+        self.assertEqual(summary["dilutions"][0]["name"], "S1")
+        self.assertEqual(summary["dilutions"][1]["name"], "S2")
+
+    def test_instructions_generated(self):
+        """Test that instructions are generated correctly."""
+        samples = [
+            {"name": "RNA_1", "c1": 100, "v2": 100, "c2": 10}
+        ]
+        calc = DilutionCalculations(samples)
+        instructions = calc.get_instructions()
+        
+        self.assertIn("NUCLEIC ACID DILUTION PROTOCOL", instructions)
+        self.assertIn("RNA_1", instructions)
+        self.assertIn("10", instructions)
+        self.assertIn("DDW", instructions)
+        self.assertIn("Mix gently", instructions)
+
+
+class DilutionFlaskRouteTests(unittest.TestCase):
+    """Test dilution Flask routes."""
+
+    def setUp(self):
+        """Set up Flask test client."""
+        from app import app
+        self.app = app
+        self.app.config['TESTING'] = True
+        self.client = self.app.test_client()
+
+    def test_dilution_route_loads(self):
+        """GET /dilution should return 200 status."""
+        response = self.client.get('/dilution')
+        self.assertEqual(response.status_code, 200)
+
+    def test_dilution_route_displays_form(self):
+        """GET /dilution should display the input form."""
+        response = self.client.get('/dilution')
+        self.assertIn(b'Nucleic Acid Dilution', response.data)
+        self.assertIn(b'Calculate Dilution', response.data)
+
+    def test_dilution_post_with_single_sample(self):
+        """POST /dilution with one sample should calculate dilution."""
+        response = self.client.post('/dilution', data={
+            'num_samples': '1',
+            'sample_0_name': 'RNA_1',
+            'sample_0_c1': '100',
+            'sample_0_v2': '100',
+            'sample_0_c2': '10'
+        })
+        self.assertEqual(response.status_code, 200)
+
+    def test_dilution_post_with_multiple_samples(self):
+        """POST /dilution with multiple samples should calculate all."""
+        response = self.client.post('/dilution', data={
+            'num_samples': '2',
+            'sample_0_name': 'RNA_1',
+            'sample_0_c1': '100',
+            'sample_0_v2': '100',
+            'sample_0_c2': '10',
+            'sample_1_name': 'DNA_1',
+            'sample_1_c1': '200',
+            'sample_1_v2': '50',
+            'sample_1_c2': '20'
+        })
+        self.assertEqual(response.status_code, 200)
+
+
+if __name__ == "__main__":
+    unittest.main()

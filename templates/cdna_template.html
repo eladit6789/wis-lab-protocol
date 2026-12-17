@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>cDNA Synthesis - LabProtocol</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; padding: 40px 20px; }
+        .container { max-width: 1000px; margin: 0 auto; background: white; border-radius: 12px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3); padding: 40px; }
+        .header { text-align: center; margin-bottom: 40px; border-bottom: 3px solid #667eea; padding-bottom: 20px; }
+        .header h1 { color: #333; font-size: 2.5em; margin-bottom: 10px; }
+        .header p { color: #666; font-size: 1.1em; }
+        .form-section { background: #f8f9fa; border-left: 4px solid #667eea; padding: 25px; border-radius: 8px; margin-bottom: 30px; }
+        .form-group { margin-bottom: 25px; }
+        label { display: block; margin-bottom: 8px; color: #333; font-weight: 600; font-size: 1.05em; }
+        input[type="text"], input[type="number"], select { width: 100%; padding: 12px 15px; border: 2px solid #ddd; border-radius: 6px; font-size: 1em; transition: border-color 0.3s; }
+        input[type="text"]:focus, input[type="number"]:focus, select:focus { outline: none; border-color: #667eea; box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1); }
+        .input-hint { font-size: 0.9em; color: #666; margin-top: 5px; }
+        .sample-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: flex-end; margin-bottom: 10px; }
+        .sample-row input { margin-bottom: 0; }
+        .btn-remove { padding: 10px 15px; background: #e74c3c; color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 0.9em; transition: all 0.3s; }
+        .btn-remove:hover { background: #c0392b; transform: translateY(-2px); }
+        .btn-add-sample { padding: 10px 20px; background: #3498db; color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 0.95em; transition: all 0.3s; margin-top: 10px; }
+        .btn-add-sample:hover { background: #2980b9; transform: translateY(-2px); }
+        .button-group { display: flex; gap: 15px; margin-bottom: 30px; }
+        button { padding: 12px 30px; border: none; border-radius: 6px; font-size: 1.05em; font-weight: 600; cursor: pointer; transition: all 0.3s; }
+        .btn-primary { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; flex: 1; }
+        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 10px 25px rgba(102, 126, 234, 0.3); }
+        .btn-download { background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%); color: white; flex: 1; }
+        .btn-download:hover { transform: translateY(-2px); box-shadow: 0 10px 25px rgba(17, 153, 142, 0.3); }
+        .error-message { background: #fee; color: #c33; padding: 15px 20px; border-left: 4px solid #c33; border-radius: 6px; margin-bottom: 25px; font-weight: 500; }
+        .success-message { background: #efe; color: #3c3; padding: 15px 20px; border-left: 4px solid #3c3; border-radius: 6px; margin-bottom: 25px; font-weight: 500; }
+        .results { background: #f0f4ff; border: 2px solid #667eea; border-radius: 8px; padding: 30px; margin-top: 30px; }
+        .results h2 { color: #333; margin-bottom: 20px; font-size: 1.5em; border-bottom: 2px solid #667eea; padding-bottom: 10px; }
+        .result-item { background: white; padding: 15px; margin-bottom: 15px; border-radius: 6px; border-left: 4px solid #667eea; }
+        .result-label { font-weight: 600; color: #333; display: block; margin-bottom: 5px; }
+        .result-value { color: #666; font-size: 1.1em; }
+        table { width: 100%; border-collapse: collapse; margin: 20px 0; background: white; border-radius: 6px; overflow: hidden; }
+        table th { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 15px; text-align: left; font-weight: 600; }
+        table td { padding: 12px 15px; border-bottom: 1px solid #ddd; }
+        table tbody tr:hover { background: #f8f9fa; }
+        .section-title { color: #333; font-size: 1.3em; font-weight: 600; margin: 25px 0 15px; padding-bottom: 10px; border-bottom: 2px solid #667eea; }
+        .info-box { background: #fff8dc; border-left: 4px solid #ffa500; padding: 15px; border-radius: 6px; margin: 15px 0; color: #333; }
+        .row-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        @media (max-width: 600px) {
+            .container { padding: 20px; }
+            .header h1 { font-size: 1.8em; }
+            .sample-row { grid-template-columns: 1fr; }
+            .button-group { flex-direction: column; }
+            button { width: 100%; }
+            .row-2col { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>cDNA Synthesis Protocol</h1>
+            <p>ABI Commercial Protocol - Reverse Transcription</p>
+        </div>
+        
+        {% if error_message %}
+        <div class="error-message">
+            <strong>Error:</strong> {{ error_message }}
+        </div>
+        {% endif %}
+        
+        <form method="POST" class="form-section" id="cdnaForm">
+            <div class="section-title">Step 1: Prepare RNA Samples</div>
+            <div class="form-group">
+                <label><strong>RNA Samples *</strong></label>
+                <div id="samplesContainer">
+                    {% if rna_samples %}
+                        {% for sample in rna_samples %}
+                        <div class="sample-row">
+                            <input type="text" name="sample_names[]" value="{{ sample.name }}" placeholder="Sample name (e.g., WT-1)" required>
+                            <input type="number" name="sample_concentrations[]" value="{{ sample.concentration }}" placeholder="Concentration (ng/µL)" min="0" step="any" required>
+                            <button type="button" class="btn-remove" onclick="removeSample(this)">Remove</button>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <div class="sample-row">
+                            <input type="text" name="sample_names[]" placeholder="Sample name (e.g., WT-1)" required>
+                            <input type="number" name="sample_concentrations[]" placeholder="Concentration (ng/µL)" min="0" step="any" required>
+                            <button type="button" class="btn-remove" onclick="removeSample(this)">Remove</button>
+                        </div>
+                    {% endif %}
+                </div>
+                <button type="button" class="btn-add-sample" onclick="addSample()">+ Add Another Sample</button>
+            </div>
+            
+            <div class="row-2col">
+                <div class="form-group">
+                    <label for="rna_amount_ng">RNA per Reaction (ng) *</label>
+                    <input 
+                        type="number" 
+                        id="rna_amount_ng"
+                        name="rna_amount_ng"
+                        value="{{ rna_amount_ng }}"
+                        min="0"
+                        step="any"
+                        required
+                    >
+                    <div class="input-hint">Typically 200–500 ng; add DDW to make 14 µL total per sample.</div>
+                </div>
+                
+                <div class="form-group">
+                    <div class="section-title">Step 2: Prepare cDNA Mix</div>
+                    <label for="excess_percent">Excess Percent (%) *</label>
+                    <input 
+                        type="number" 
+                        id="excess_percent" 
+                        name="excess_percent" 
+                        value="{{ excess_percent }}"
+                        min="0"
+                        step="any"
+                        required
+                    >
+                    <div class="input-hint">Extra reactions for the mix (at least 2 extra, rounded up).</div>
+                </div>
+            </div>
+            
+            <div class="form-group">
+                <label for="primer_type">Primer Type *</label>
+                <select id="primer_type" name="primer_type" required>
+                    <option value="random" {% if primer_type == 'random' %}selected{% endif %}>Random Hexamer</option>
+                    <option value="poly_dt" {% if primer_type == 'poly_dt' %}selected{% endif %}>Poly-dT</option>
+                </select>
+                <div class="input-hint">Choose the primer type for reverse transcription</div>
+            </div>
+            
+            <div class="button-group">
+                <button type="submit" class="btn-primary">Calculate Protocol</button>
+            </div>
+        </form>
+        
+        {% if calculations_complete and summary %}
+        <div class="success-message">
+            ✓ Protocol calculated successfully for {{ summary.num_samples }} sample(s)
+        </div>
+        
+        <div class="results">
+            <h2>Protocol Summary</h2>
+            
+            <div class="result-item">
+                <span class="result-label">Number of Samples:</span>
+                <span class="result-value">{{ summary.num_samples }}</span>
+            </div>
+            
+            <div class="result-item">
+                <span class="result-label">Primer Type:</span>
+                <span class="result-value">{{ summary.primer_name }}</span>
+            </div>
+            
+            <div class="result-item">
+                <span class="result-label">RNA per Reaction:</span>
+                <span class="result-value">{{ summary.rna_amount_ng }} ng, brought to {{ summary.rna_total_volume }} µL with DDW</span>
+            </div>
+            
+            <div class="result-item">
+                <span class="result-label">Master Mix Buffer:</span>
+                <span class="result-value">Prepared for {{ summary.mix_buffer_reactions }} reactions ({{ summary.excess_percent }}% requested excess; minimum 2 extra reactions)</span>
+            </div>
+            
+            <div class="section-title">Step 1: Prepare RNA Samples</div>
+            <p>Add DDW to each RNA sample to a total of 14 µL. Volumes are rounded for display.</p>
+            <table>
+                <thead><tr><th>Sample</th><th>Concentration (ng/µL)</th><th>RNA (µL)</th><th>DDW (µL)</th></tr></thead>
+                <tbody>
+                    {% for sample in summary.rna_samples %}
+                    <tr><td>{{ sample.name }}</td><td>{{ sample.concentration }}</td><td>{{ '%.6g'|format(sample.rna_volume) }}</td><td>{{ '%.6g'|format(sample.water_volume) }}</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+
+            <div class="section-title">Step 2: Prepare cDNA Mix</div>
+            <p>Per-reaction volumes and total master mix volumes:</p>
+            
+            <table>
+                <thead>
+                    <tr>
+                        <th>Reagent</th>
+                        <th>Per Reaction (µL)</th>
+                        <th>For {{ summary.mix_buffer_reactions }} Reactions (µL)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>RT Buffer (10X)</td>
+                        <td>{{ summary.per_reaction.buffer }}</td>
+                        <td><strong>{{ '%.6g'|format(summary.master_mix_volumes.buffer) }}</strong></td>
+                    </tr>
+                    <tr>
+                        <td>dNTPs (100 mM)</td>
+                        <td>{{ summary.per_reaction.dntp }}</td>
+                        <td><strong>{{ '%.6g'|format(summary.master_mix_volumes.dntp) }}</strong></td>
+                    </tr>
+                    <tr>
+                        <td>{{ summary.primer_name }} Primers (10 µM)</td>
+                        <td>{{ summary.per_reaction.random_primers }}</td>
+                        <td><strong>{{ '%.6g'|format(summary.master_mix_volumes.primers) }}</strong></td>
+                    </tr>
+                    <tr>
+                        <td>Reverse Transcriptase Enzyme</td>
+                        <td>{{ summary.per_reaction.enzyme }}</td>
+                        <td><strong>{{ '%.6g'|format(summary.master_mix_volumes.enzyme) }}</strong></td>
+                    </tr>
+                    <tr>
+                        <td>RNase Inhibitor</td>
+                        <td>{{ summary.per_reaction.rnase_inhibitor }}</td>
+                        <td><strong>{{ '%.6g'|format(summary.master_mix_volumes.rnase_inhibitor) }}</strong></td>
+                    </tr>
+                </tbody>
+            </table>
+            <div class="info-box">Prepare the mix on ice in the listed order, adding RNase inhibitor after the enzyme. Add 6 µL mix to each 14 µL prepared RNA sample, gently pipette, and place in the PCR machine.</div>
+            
+            <div class="result-item">
+                <span class="result-label">Total Master Mix per Sample (before RNA):</span>
+                <span class="result-value">{{ summary.per_sample_mix_volume }} µL</span>
+            </div>
+            
+            <div class="result-item">
+                <span class="result-label">RNA Volume to Add per Sample:</span>
+                <span class="result-value">{{ summary.per_reaction.rna_volume }} µL</span>
+            </div>
+            
+            <div class="result-item">
+                <span class="result-label">Total Reaction Volume:</span>
+                <span class="result-value">{{ summary.total_reaction_volume }} µL</span>
+            </div>
+            
+            <div class="section-title">Thermal Cycler Program</div>
+            
+            <table>
+                <thead>
+                    <tr>
+                        <th>Step</th>
+                        <th>Temperature</th>
+                        <th>Duration</th>
+                        <th>Description</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for step in summary.thermal_cycler_program %}
+                    <tr>
+                        <td>{{ loop.index }}</td>
+                        <td>{{ step.temperature }}°C</td>
+                        <td>{{ step.duration }} {{ step.unit }}</td>
+                        <td>{{ step.description }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            
+            <div class="info-box">
+                <strong>Thermal Cycler Instructions:</strong><br>
+                Transfer the prepared reactions to the thermal cycler and run the program above. After completion, the cDNA can be used directly for qPCR or endpoint PCR.
+            </div>
+            
+            <div class="section-title">Storage Instructions</div>
+            
+            <div class="result-item">
+                <span class="result-label">Use:</span>
+                <span class="result-value">{{ summary.storage_instructions.use }}</span>
+            </div>
+            
+            <div class="result-item">
+                <span class="result-label">Short-term Storage:</span>
+                <span class="result-value">{{ summary.storage_instructions.short_term }}</span>
+            </div>
+            
+            <div class="result-item">
+                <span class="result-label">Long-term Storage:</span>
+                <span class="result-value">{{ summary.storage_instructions.long_term }}</span>
+            </div>
+            
+            <form method="POST" style="margin-top: 30px;">
+                {% for sample in rna_samples %}
+                <input type="hidden" name="sample_names[]" value="{{ sample.name }}">
+                <input type="hidden" name="sample_concentrations[]" value="{{ sample.concentration }}">
+                {% endfor %}
+                <input type="hidden" name="rna_amount_ng" value="{{ rna_amount_ng }}">
+                <input type="hidden" name="primer_type" value="{{ summary.primer_type }}">
+                <input type="hidden" name="excess_percent" value="{{ summary.excess_percent }}">
+                <div class="button-group">
+                    <button type="submit" name="action" value="download_docx" class="btn-download">
+                        📄 Download Protocol (Word)
+                    </button>
+                </div>
+            </form>
+        </div>
+        {% endif %}
+    </div>
+    
+    <script>
+        function addSample() {
+            const container = document.getElementById('samplesContainer');
+            const row = document.createElement('div');
+            row.className = 'sample-row';
+            row.innerHTML = `
+                <input type="text" name="sample_names[]" placeholder="Sample name (e.g., WT-1)" required>
+                <input type="number" name="sample_concentrations[]" placeholder="Concentration (ng/µL)" min="0" step="any" required>
+                <button type="button" class="btn-remove" onclick="removeSample(this)">Remove</button>
+            `;
+            container.appendChild(row);
+        }
+        
+        function removeSample(btn) {
+            btn.parentElement.remove();
+        }
+    </script>
+</body>
+</html>

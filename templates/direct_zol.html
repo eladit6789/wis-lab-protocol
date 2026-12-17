@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Direct-zol RNA Isolation - LabProtocol</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: Arial, sans-serif; background: #f4f6f9; color: #263445; margin: 0; }
+        header { background: #243b53; color: white; padding: 25px; text-align: center; }
+        main { max-width: 900px; margin: 40px auto; padding: 25px; background: white; border-radius: 10px; }
+        label { display: block; font-weight: bold; margin-top: 16px; }
+        input, select { width: 100%; padding: 10px; margin-top: 6px; border: 1px solid #aebac5; border-radius: 4px; font-size: 1em; }
+        button, .button { display: inline-block; background: #2878a8; color: white; padding: 12px 22px; border: 0; border-radius: 6px; font-size: 1em; cursor: pointer; margin-top: 20px; }
+        .error { background: #fee; color: #922; padding: 14px; }
+        .note { background: #fff8dc; padding: 14px; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 10px; border: 1px solid #ccd5dc; text-align: left; }
+        th { background: #e8f0f6; }
+        li { margin-bottom: 10px; }
+        @media (max-width: 600px) { main { margin: 15px; padding: 18px; } th, td { padding: 6px; } }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>RNA Isolation: Direct-zol Miniprep</h1>
+        <p>For samples already lysed in TRIzol or a compatible reagent</p>
+    </header>
+    <main>
+        <p><a href="/">Back to Home</a></p>
+        {% if error_message %}<p class="error"><strong>Error:</strong> {{ error_message }}</p>{% endif %}
+        <form method="post">
+            <label for="num_samples">Number of samples</label>
+            <input id="num_samples" name="num_samples" type="number" min="1" step="1" value="{{ values.num_samples }}" required>
+
+            <label for="lysate_volume">Total lysate mixture per sample (µL)</label>
+            <input id="lysate_volume" name="lysate_volume" type="number" min="0" step="any" value="{{ values.lysate_volume }}" required>
+            <p>Enter the volume of each complete TRIzol-lysed sample. All samples must have the same volume.</p>
+
+            <label for="elution_volume">Elution water per sample (µL)</label>
+            <input id="elution_volume" name="elution_volume" type="number" min="25" step="any" value="{{ values.elution_volume }}" required>
+            <p>50 µL is standard; use at least 25 µL for a more concentrated eluate.</p>
+
+            <label for="dnase">On-column DNase treatment</label>
+            <select id="dnase" name="dnase" required>
+                <option value="yes" {% if values.dnase == "yes" %}selected{% endif %}>Include (recommended)</option>
+                <option value="no" {% if values.dnase == "no" %}selected{% endif %}>Omit</option>
+            </select>
+            <button type="submit">Calculate Protocol</button>
+        </form>
+
+        {% if protocol %}
+        <h2>Before starting</h2>
+        <ul>{% for note in protocol.preparation %}<li>{{ note }}</li>{% endfor %}</ul>
+        <h2>Reagent quantities</h2>
+        <p>For {{ protocol.num_samples }} sample(s), without excess.</p>
+        <table>
+            <thead><tr><th>Reagent</th><th>Per sample (µL)</th><th>Total (µL)</th></tr></thead>
+            <tbody>
+                {% for reagent in protocol.reagents %}
+                <tr><td>{{ reagent.name }}</td><td>{{ '%g'|format(reagent.per_sample) }}</td><td>{{ '%g'|format(reagent.total) }}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        <h2>Procedure</h2>
+        <p class="note">Work at room temperature. Centrifuge at 10,000–16,000 × g for 30 seconds unless a different time is specified.</p>
+        <ol>{% for step in protocol.steps %}<li>{{ step }}</li>{% endfor %}</ol>
+        <p>Source: {{ protocol.source }}</p>
+        <form method="post">
+            {% for key, value in values.items() %}
+            <input type="hidden" name="{{ key }}" value="{{ value }}">
+            {% endfor %}
+            <button type="submit" name="action" value="download_docx">Download Protocol (Word)</button>
+        </form>
+        {% endif %}
+    </main>
+</body>
+</html>

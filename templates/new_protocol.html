@@ -1,0 +1,83 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Create New Protocol - LabProtocol</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f6f9;
+            color: #263445;
+            margin: 0;
+        }
+
+        header {
+            background-color: #243b53;
+            color: white;
+            padding: 25px;
+            text-align: center;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 40px auto;
+            padding: 25px;
+            background: white;
+            border-radius: 10px;
+        }
+
+        .button {
+            display: inline-block;
+            background-color: #2878a8;
+            color: white;
+            padding: 12px 22px;
+            text-decoration: none;
+            border-radius: 6px;
+        }
+
+        summary {
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .method-options a {
+            margin: 10px 8px 0 0;
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <h1>LabProtocol</h1>
+        <p>Create a New Protocol</p>
+    </header>
+
+    <div class="container">
+        <h2>Choose an Experimental Method</h2>
+
+        <p>Select the laboratory method you want to use:</p>
+
+        <p><a href="/experiment" class="button">Build a complete experiment</a></p>
+
+        <details>
+            <summary>Cell Transfection</summary>
+            <p>Select a transfection type:</p>
+            {% include "transfection_methods.html" %}
+        </details>
+
+        <details>
+            <summary>RNA Isolation</summary>
+            <p>Select an isolation method:</p>
+            <a href="/rna-isolation/direct-zol" class="button">Direct-zol RNA Miniprep</a>
+        </details>
+
+        <p>
+            <a href="/">Back to Home</a>
+        </p>
+    </div>
+
+</body>
+</html>

@@ -1,0 +1,80 @@
+{
+  "protocol_name": "Cell Transfection - jetPEI",
+  "defaults": {
+    "technical_replicates": 1,
+    "reagent_ratio": 2,
+    "preparation_excess_percent": 10,
+    "incubation_time_hours": null,
+    "temperature_celsius": 37,
+    "co2_percent": 5
+  },
+  "manufacturer_settings": {
+    "reagent_name": "jetPEI / PEI",
+    "manufacturer_protocol": {
+      "source_label": "User-supplied 10 cm jetPEI experiment and older PEI protocol",
+      "source_status": "laboratory protocols; confirm before use",
+      "dna_transfection": {
+        "cell_incubation_minimum_hours": null,
+        "cell_incubation_maximum_hours": null
+      }
+    },
+    "culture_formats": {
+      "24_well_plate": {
+        "label": "24-well plate", "count_unit": "plates", "vessels_per_unit": 24,
+        "layout": {"rows": 4, "columns": 6, "container_label": "Plate"},
+        "buffer_name": "Serum-free, antibiotic-free DMEM or Opti-MEM",
+        "pei_per_vessel_ul": 0.7, "dna_range_ug": "0.31–0.5",
+        "table_medium_ul": 14, "status": "laboratory_example", "source_url": null
+      },
+      "12_well_plate": {
+        "label": "12-well plate", "count_unit": "plates", "vessels_per_unit": 12,
+        "layout": {"rows": 3, "columns": 4, "container_label": "Plate"},
+        "buffer_name": "Serum-free, antibiotic-free DMEM or Opti-MEM",
+        "pei_per_vessel_ul": 1.5, "dna_range_ug": "0.66–1",
+        "table_medium_ul": 30, "status": "laboratory_example", "source_url": null
+      },
+      "6_well_plate": {
+        "label": "6-well plate", "count_unit": "plates", "vessels_per_unit": 6,
+        "layout": {"rows": 2, "columns": 3, "container_label": "Plate"},
+        "buffer_name": "Serum-free, antibiotic-free DMEM or Opti-MEM",
+        "pei_per_vessel_ul": 3.5, "dna_range_ug": "1.65–2",
+        "table_medium_ul": 70, "status": "laboratory_example", "source_url": null
+      },
+      "35_mm_dish": {
+        "label": "35 mm dish", "count_unit": "dishes", "vessels_per_unit": 1,
+        "layout": {"rows": 1, "columns": 1, "container_label": "Dish", "position_prefix": "Dish"},
+        "buffer_name": "Serum-free, antibiotic-free DMEM or Opti-MEM",
+        "pei_per_vessel_ul": 3.5, "dna_range_ug": "1.65–2",
+        "table_medium_ul": 70, "status": "laboratory_example", "source_url": null
+      },
+      "60_mm_dish": {
+        "label": "60 mm dish", "count_unit": "dishes", "vessels_per_unit": 1,
+        "layout": {"rows": 1, "columns": 1, "container_label": "Dish", "position_prefix": "Dish"},
+        "buffer_name": "Serum-free, antibiotic-free DMEM or Opti-MEM",
+        "pei_per_vessel_ul": 7, "dna_range_ug": "3.5–5",
+        "table_medium_ul": 140, "status": "laboratory_example", "source_url": null
+      },
+      "100_mm_dish": {
+        "label": "100 mm (10 cm) dish", "count_unit": "dishes", "vessels_per_unit": 1,
+        "layout": {"rows": 1, "columns": 1, "container_label": "Dish", "position_prefix": "Dish"},
+        "buffer_name": "Opti-MEM", "pei_per_vessel_ul": null,
+        "status": "laboratory_example", "source_url": null
+      },
+      "150_mm_dish": {
+        "label": "150 mm dish", "count_unit": "dishes", "vessels_per_unit": 1,
+        "layout": {"rows": 1, "columns": 1, "container_label": "Dish", "position_prefix": "Dish"},
+        "buffer_name": "Serum-free, antibiotic-free DMEM or Opti-MEM",
+        "pei_per_vessel_ul": 50, "dna_range_ug": "25–35",
+        "table_medium_ul": 1000, "status": "laboratory_example", "source_url": null
+      }
+    }
+  },
+  "manufacturer_verified_procedure": [],
+  "manufacturer_procedure_confirmations": [
+    "These laboratory examples are not manufacturer instructions. Confirm suitability for the cell line and reagent.",
+    "For 10 cm dishes, Opti-MEM replaces 150 mM NaCl at the user's request; confirm this substitution is suitable.",
+    "For 10 cm dishes, dispensing the full per-dish mixture instead of 500 µL is a user-selected deviation.",
+    "The incubation CO2 default is user-adjustable and not specified in the supplied protocols.",
+    "The older method specifies a 1 mg/mL PEI stock; confirm the reagent identity and stock before use."
+  ]
+}

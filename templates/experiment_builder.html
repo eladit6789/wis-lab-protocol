@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Build an Experiment - LabProtocol</title>
+    <style>
+        body { font-family: Arial, sans-serif; background: #f4f6f9; color: #263445; margin: 0; }
+        header { background: #243b53; color: white; text-align: center; padding: 25px; }
+        main { max-width: 900px; margin: 30px auto; padding: 20px; }
+        section { background: white; border-radius: 8px; padding: 20px; margin-bottom: 20px; }
+        label { display: block; font-weight: bold; margin-top: 12px; }
+        input, textarea, select { box-sizing: border-box; font: inherit; padding: 8px; max-width: 100%; }
+        input[type=text], textarea { width: 100%; }
+        textarea { min-height: 80px; resize: vertical; }
+        button, .button { font: inherit; cursor: pointer; background: #2878a8; border: 0; border-radius: 5px; color: white; padding: 10px 14px; margin: 6px 6px 0 0; }
+        .list-input-row { display: flex; align-items: flex-end; gap: 8px; }
+        .list-input-row label { flex: 1; min-width: 0; }
+        .list-input-row button { flex-shrink: 0; margin: 0; }
+        .step { border: 1px solid #d5dce5; border-radius: 6px; padding: 15px; margin: 12px 0; }
+        .warning { background: #fff4d6; border: 1px solid #e6c46a; padding: 12px; }
+        .error { background: #fce8e6; border: 1px solid #f4aaaa; padding: 12px; }
+        .success { background: #e5f5ec; border: 1px solid #9accae; padding: 12px; }
+        .plate { border-top: 1px solid #d5dce5; margin-top: 20px; }
+        .plate-grid { overflow-x: auto; margin: 12px 0; }
+        .plate-grid table { border-collapse: collapse; }
+        .plate-grid th, .plate-grid td { border: 1px solid #d5dce5; padding: 2px; text-align: center; }
+        .plate-grid button { margin: 0; padding: 5px; background: #e8f0f7; color: #263445; }
+        .plate-grid .well { min-width: 70px; min-height: 46px; white-space: pre-line; font-size: 0.75rem; user-select: none; -webkit-user-select: none; }
+        .plate-grid .well.assigned { background: #c9e6d6; }
+        .plate-grid .well[aria-pressed=true] { outline: 3px solid #b65c00; outline-offset: -3px; }
+    </style>
+</head>
+<body>
+    <header><h1>Build an Experiment</h1></header>
+    <main>
+        <p><a href="/new-protocol">Back to protocol selection</a></p>
+        <p class="warning">Review each step and confirm compatibility between steps before use.
+            Custom steps are written by you and are not verified by the app.</p>
+        <div id="message" class="error" role="alert" hidden></div>
+        <section>
+            <h2>Experiment details</h2>
+            <label for="name">Name</label><input id="name" type="text">
+            <label for="background">Background and Aim</label><textarea id="background"></textarea>
+            <label for="method">Overall method</label><textarea id="method"></textarea>
+        </section>
+        <section>
+            <h2>Ordered steps</h2>
+            <div id="steps"></div>
+            <p><button type="button" id="add-plate-layout">Add plate layout</button>
+                Define cell types and treatments, then assign them to wells.</p>
+            <label for="transfection-method">Add a transfection protocol</label>
+            <select id="transfection-method">
+                <option value="jetprime">JetPRIME</option>
+                <option value="lipofectamine">Lipofectamine 2000</option>
+                <option value="hbs">HBS / CaCl2</option>
+                <option value="jetpei">jetPEI / PEI</option>
+            </select>
+            <button type="button" id="add-transfection">Configure transfection</button>
+            <p><button type="button" id="add-custom">Add custom step</button>
+                Use custom steps for methods not yet available, such as lysis, RNA isolation or PCR.</p>
+        </section>
+        <section>
+            <h2>Save and export</h2>
+            <p>The working draft stays in this browser tab. Save an editable file to keep it or move it to another browser.
+                Reopened transfection steps are recalculated using the current app version; review them before use.</p>
+            <button type="button" id="save-file">Save editable experiment file</button>
+            <label for="open-file">Open an experiment file</label>
+            <input id="open-file" type="file" accept=".json,application/json">
+            <p><button type="button" id="download-word">Download combined Word document</button></p>
+            <button type="button" id="new-experiment">Start a new experiment</button>
+        </section>
+    </main>
+    <script id="plate-formats" type="application/json">{{ plate_formats|tojson }}</script>
+    <script src="{{ url_for('static', filename='experiment_builder.js') }}"></script>
+</body>
+</html>

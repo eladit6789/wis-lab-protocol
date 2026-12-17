@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nucleic Acid Dilution Calculator</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f5f7fa;
+            color: #2c3e50;
+            line-height: 1.6;
+        }
+
+        header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 40px 20px;
+            text-align: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 30px 20px;
+        }
+
+        .info-box {
+            background-color: #e8f4f8;
+            border-left: 4px solid #667eea;
+            padding: 20px;
+            margin-bottom: 30px;
+            border-radius: 5px;
+        }
+
+        .formula {
+            background-color: white;
+            border: 2px solid #667eea;
+            padding: 20px;
+            margin-bottom: 30px;
+            border-radius: 8px;
+            text-align: center;
+            font-family: 'Courier New', monospace;
+            font-size: 1.2em;
+        }
+
+        .form-section {
+            background-color: white;
+            border-radius: 8px;
+            padding: 30px;
+            margin-bottom: 30px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+
+        .form-section h2 {
+            color: #667eea;
+            margin-bottom: 20px;
+            font-size: 1.5em;
+        }
+
+        .sample-controls {
+            margin-bottom: 25px;
+            padding: 15px;
+            background-color: #f8f9fa;
+            border-radius: 5px;
+        }
+
+        .sample-controls label {
+            font-weight: 600;
+            margin-right: 10px;
+        }
+
+        .sample-controls input {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 1em;
+            width: 80px;
+        }
+
+        .sample-controls button {
+            padding: 8px 20px;
+            background-color: #667eea;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 1em;
+            margin-left: 10px;
+            transition: background-color 0.3s;
+        }
+
+        .sample-controls button:hover {
+            background-color: #764ba2;
+        }
+
+        .samples-container {
+            margin-top: 20px;
+        }
+
+        .sample-input {
+            background-color: #f8f9fa;
+            padding: 20px;
+            margin-bottom: 20px;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+        }
+
+        .sample-input h3 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 1.1em;
+        }
+
+        .input-group {
+            margin-bottom: 15px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .input-field {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .input-field label {
+            font-weight: 600;
+            margin-bottom: 5px;
+            color: #2c3e50;
+            font-size: 0.95em;
+        }
+
+        .input-field input {
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 1em;
+            transition: border-color 0.3s;
+        }
+
+        .input-field input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 5px rgba(102, 126, 234, 0.3);
+        }
+
+        .input-field .help-text {
+            font-size: 0.85em;
+            color: #7f8c8d;
+            margin-top: 3px;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 30px;
+        }
+
+        button {
+            padding: 12px 30px;
+            font-size: 1em;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 600;
+        }
+
+        .btn-primary {
+            background-color: #667eea;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background-color: #764ba2;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background-color: #95a5a6;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background-color: #7f8c8d;
+        }
+
+        .error-message {
+            background-color: #ffebee;
+            color: #c62828;
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            border-left: 4px solid #c62828;
+        }
+
+        .success-message {
+            background-color: #e8f5e9;
+            color: #2e7d32;
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            border-left: 4px solid #2e7d32;
+        }
+
+        .results-section {
+            background-color: white;
+            border-radius: 8px;
+            padding: 30px;
+            margin-top: 30px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+
+        .results-section h2 {
+            color: #667eea;
+            margin-bottom: 25px;
+            font-size: 1.5em;
+        }
+
+        .result-card {
+            background-color: #f8f9fa;
+            padding: 20px;
+            margin-bottom: 20px;
+            border-radius: 8px;
+            border-left: 4px solid #2e7d32;
+        }
+
+        .result-card h3 {
+            color: #2c3e50;
+            margin-bottom: 15px;
+            font-size: 1.1em;
+        }
+
+        .result-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+
+        .result-item {
+            background-color: white;
+            padding: 12px;
+            border-radius: 5px;
+            border: 1px solid #ddd;
+        }
+
+        .result-item .label {
+            font-weight: 600;
+            color: #667eea;
+            font-size: 0.9em;
+        }
+
+        .result-item .value {
+            font-size: 1.3em;
+            color: #2c3e50;
+            margin-top: 5px;
+            font-family: 'Courier New', monospace;
+        }
+
+        .instructions-box {
+            background-color: white;
+            border: 2px solid #2e7d32;
+            padding: 20px;
+            border-radius: 5px;
+            margin-top: 15px;
+        }
+
+        .instructions-box h4 {
+            color: #2e7d32;
+            margin-bottom: 15px;
+        }
+
+        .instructions-box ol {
+            margin-left: 20px;
+            line-height: 2;
+        }
+
+        .instructions-box li {
+            margin-bottom: 10px;
+            color: #2c3e50;
+        }
+
+        .instructions-box strong {
+            color: #667eea;
+        }
+
+        .download-btn {
+            margin-top: 20px;
+            padding: 10px 20px;
+            background-color: #2e7d32;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 1em;
+            transition: background-color 0.3s;
+        }
+
+        .download-btn:hover {
+            background-color: #1b5e20;
+        }
+
+        .protocols-section {
+            text-align: center;
+            margin-top: 40px;
+            padding-top: 30px;
+            border-top: 2px solid #ddd;
+        }
+
+        .protocols-section a {
+            display: inline-block;
+            margin: 10px;
+            padding: 10px 20px;
+            background-color: #667eea;
+            color: white;
+            text-decoration: none;
+            border-radius: 5px;
+            transition: background-color 0.3s;
+        }
+
+        .protocols-section a:hover {
+            background-color: #764ba2;
+        }
+
+        @media (max-width: 768px) {
+            header h1 {
+                font-size: 1.8em;
+            }
+
+            .input-group {
+                grid-template-columns: 1fr;
+            }
+
+            .result-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .button-group {
+                flex-direction: column;
+            }
+
+            button {
+                width: 100%;
+            }
+        }
+
+        .remove-btn {
+            background-color: #e74c3c;
+            color: white;
+            padding: 8px 15px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-top: 10px;
+            transition: background-color 0.3s;
+        }
+
+        .remove-btn:hover {
+            background-color: #c0392b;
+        }
+    </style>
+</head>
+
+<body>
+    <header>
+        <h1>Nucleic Acid Dilution Calculator</h1>
+        <p>Calculate dilution volumes using the c1v1 = c2v2 formula</p>
+    </header>
+
+    <div class="container">
+        <!-- Formula Box -->
+        <div class="formula">
+            <strong>Formula:</strong> c₁ × v₁ = c₂ × v₂<br>
+            <small>where v₁ = volume of stock solution, v₂ = final volume, DDW volume = v₂ - v₁</small>
+        </div>
+
+        <!-- Info Box -->
+        <div class="info-box">
+            <strong>💡 How to use:</strong> Enter the initial concentration (c₁), desired final concentration (c₂), and desired final volume (v₂). 
+            The calculator will tell you how much stock solution and distilled water (DDW) to mix for each sample.
+        </div>
+
+        <!-- Error Message -->
+        {% if error_message %}
+        <div class="error-message">
+            <strong>Error:</strong> {{ error_message }}
+        </div>
+        {% endif %}
+
+        <!-- Input Form -->
+        <div class="form-section">
+            <h2>Add Samples for Dilution</h2>
+            
+            <form method="POST" id="dilution-form">
+                <!-- Number of Samples -->
+                <div class="sample-controls">
+                    <label for="num_samples">Number of samples:</label>
+                    <input type="number" id="num_samples" name="num_samples" value="{{ num_samples }}" min="1" max="20">
+                    <button type="submit" name="action" value="update_samples">Update</button>
+                </div>
+
+                <!-- Sample Input Fields -->
+                <div class="samples-container">
+                    {% for i in range(num_samples) %}
+                    <div class="sample-input">
+                        <h3>Sample {{ i + 1 }}</h3>
+                        
+                        <div class="input-group">
+                            <div class="input-field">
+                                <label for="sample_{{ i }}_name">Sample Name *</label>
+                                <input type="text" id="sample_{{ i }}_name" name="sample_{{ i }}_name" 
+                                       value="{{ samples[i].get('name', '') if samples else '' }}" placeholder="e.g., RNA_1">
+                                <div class="help-text">Identifier for this sample</div>
+                            </div>
+
+                            <div class="input-field">
+                                <label for="sample_{{ i }}_c1">Initial Concentration (c₁) *</label>
+                                <input type="number" id="sample_{{ i }}_c1" name="sample_{{ i }}_c1" 
+                                       value="{{ samples[i].get('c1', '') if samples else '' }}" step="0.01" placeholder="e.g., 100">
+                                <div class="help-text">ng/µL or µM</div>
+                            </div>
+                        </div>
+
+                        <div class="input-group">
+                            <div class="input-field">
+                                <label for="sample_{{ i }}_c2">Desired Concentration (c₂) *</label>
+                                <input type="number" id="sample_{{ i }}_c2" name="sample_{{ i }}_c2" 
+                                       value="{{ samples[i].get('c2', '') if samples else '' }}" step="0.01" placeholder="e.g., 10">
+                                <div class="help-text">ng/µL or µM</div>
+                            </div>
+
+                            <div class="input-field">
+                                <label for="sample_{{ i }}_v2">Desired Final Volume (v₂) *</label>
+                                <input type="number" id="sample_{{ i }}_v2" name="sample_{{ i }}_v2" 
+                                       value="{{ samples[i].get('v2', '') if samples else '' }}" step="0.1" placeholder="e.g., 100">
+                                <div class="help-text">µL</div>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+
+                <!-- Calculate Button -->
+                <div class="button-group">
+                    <button type="submit" name="action" value="calculate" class="btn-primary">Calculate Dilution</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Results Section -->
+        {% if calculations_complete and results %}
+        <div class="results-section">
+            <h2>Dilution Instructions</h2>
+            
+            {% for result in results %}
+            <div class="result-card">
+                <h3>Sample: {{ result.name }}</h3>
+                
+                <div class="result-grid">
+                    <div class="result-item">
+                        <div class="label">Initial Concentration (c₁)</div>
+                        <div class="value">{{ result.c1 }} ng/µL</div>
+                    </div>
+                    <div class="result-item">
+                        <div class="label">Desired Concentration (c₂)</div>
+                        <div class="value">{{ result.c2 }} ng/µL</div>
+                    </div>
+                    <div class="result-item">
+                        <div class="label">Final Volume (v₂)</div>
+                        <div class="value">{{ result.v2 }} µL</div>
+                    </div>
+                    <div class="result-item">
+                        <div class="label">Dilution Ratio</div>
+                        <div class="value">{{ result.dilution_ratio_text }}</div>
+                    </div>
+                </div>
+
+                <div class="instructions-box">
+                    <h4>✓ Instructions for {{ result.name }}</h4>
+                    <ol>
+                        <li>Add <strong>{{ result.v1_stock }} µL</strong> of stock solution to a tube</li>
+                        <li>Add <strong>{{ result.v_ddw }} µL</strong> of DDW (distilled water)</li>
+                        <li>Mix gently by vortexing or pipetting up and down (avoid bubbles)</li>
+                        <li>Final total volume: <strong>{{ result.total_volume }} µL</strong></li>
+                        <li>Final concentration: <strong>{{ result.c2 }} ng/µL</strong></li>
+                    </ol>
+                </div>
+            </div>
+            {% endfor %}
+
+            <!-- Download Instructions -->
+            <form method="POST" style="text-align: center;">
+                <input type="hidden" name="action" value="download">
+                {% for result in results %}
+                <input type="hidden" name="samples" value="{{ result | tojson }}">
+                {% endfor %}
+                <button type="submit" class="download-btn">📥 Download Instructions as Text</button>
+            </form>
+        </div>
+        {% endif %}
+
+        <!-- Navigation Links -->
+        <div class="protocols-section">
+            <h3>Other Lab Protocols</h3>
+            <a href="/">Home</a>
+            <a href="/cdna">cDNA Synthesis</a>
+            <a href="/new-protocol">Create Protocol</a>
+        </div>
+    </div>
+</body>
+
+</html>
