@@ -52,7 +52,7 @@ Always review generated calculations, reagent details, and procedures against th
 
 ## Quick Start
 
-Use the hosted application on Render: **[Open LabProtocol](https://wis-python-course-assignments.onrender.com/)**.
+Use the hosted application on Render: **[Open LabProtocol](https://lab-protocol.onrender.com/)**.
 
 1. **Build a complete experiment (Experiment Builder):**
    * From the home page, select **Open experiment builder**.
