@@ -20,6 +20,7 @@
 }
 
 .site-nav__inner {
+    position: relative;
     max-width: 1200px;
     margin: 0 auto;
     padding: 14px 28px;
@@ -68,7 +69,65 @@
     font-weight: 700;
 }
 
+.site-nav__tools summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 12px;
+    border-radius: 7px;
+    color: #355361;
+    cursor: pointer;
+    list-style: none;
+}
+
+.site-nav__tools summary::-webkit-details-marker {
+    display: none;
+}
+
+.site-nav__tools summary::after {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-right: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor;
+    transform: translateY(-2px) rotate(45deg);
+}
+
+.site-nav__tools[open] summary::after {
+    transform: translateY(2px) rotate(225deg);
+}
+
+.site-nav__tools summary:hover,
+.site-nav__tools[open] summary,
+.site-nav__tools.is-current summary {
+    background: #e7f2f1;
+    color: var(--lab-accent-dark);
+}
+
+.site-nav__tools.is-current summary {
+    font-weight: 700;
+}
+
+.site-nav__menu {
+    position: absolute;
+    z-index: 20;
+    top: calc(100% + 4px);
+    right: 16px;
+    min-width: 210px;
+    padding: 6px;
+    border: 1px solid var(--lab-border);
+    border-radius: 9px;
+    background: white;
+    box-shadow: 0 8px 24px rgba(32, 57, 74, 0.14);
+}
+
+.site-nav .site-nav__links .site-nav__menu a {
+    display: block;
+    white-space: nowrap;
+}
+
 .site-nav a:focus-visible,
+.site-nav summary:focus-visible,
 .lab-directory a:focus-visible {
     outline: 3px solid #d88a21;
     outline-offset: 3px;
@@ -267,7 +326,8 @@ body.lab-cdna {
         margin-left: -8px;
     }
 
-    .site-nav .site-nav__links a {
+    .site-nav .site-nav__links a,
+    .site-nav__tools summary {
         padding: 8px;
     }
 

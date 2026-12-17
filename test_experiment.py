@@ -47,6 +47,15 @@ class ExperimentBuilderTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertIn(f'href="{path}"', html)
 
+    def test_tools_menu_contains_dilution_calculator(self):
+        response = self.client.get("/")
+        html = response.get_data(as_text=True)
+        menu = html.split('<details class="site-nav__tools', 1)[1].split(
+            "</details>", 1
+        )[0]
+        self.assertIn("<summary>Tools</summary>", menu)
+        self.assertIn('href="/dilution">Dilution calculator</a>', menu)
+
     def transfection_step(self, method):
         source = test_hbs.HbsRouteTests()
         source.setUp()
