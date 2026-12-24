@@ -1,5 +1,7 @@
 """Nucleic acid dilution calculations using c1v1=c2v2 formula."""
 
+import math
+
 
 class DilutionCalculationError(Exception):
     """Exception for dilution calculation errors."""
@@ -19,6 +21,7 @@ class DilutionCalculations:
                 - c1: Current concentration (ng/µL, µM, etc.)
                 - v2: Desired final volume (µL)
                 - c2: Desired final concentration (ng/µL, µM, etc.)
+                - unit: Concentration unit for both c1 and c2 (optional)
         """
         if not samples:
             raise DilutionCalculationError("At least one sample is required")
@@ -42,7 +45,12 @@ class DilutionCalculations:
             c2 = float(sample["c2"])
         except (ValueError, TypeError):
             raise DilutionCalculationError("Concentrations and volumes must be numeric")
-        
+
+        if not all(math.isfinite(value) for value in (c1, c2, v2)):
+            raise DilutionCalculationError("Concentrations and volumes must be finite")
+        if sample.get("unit", "ng/µL") not in ("ng/µL", "µM"):
+            raise DilutionCalculationError("Invalid concentration unit")
+
         if c1 <= 0:
             raise DilutionCalculationError(f"Initial concentration must be positive: {c1}")
         if v2 <= 0:
@@ -113,6 +121,7 @@ class DilutionCalculations:
                 "c1": float(sample["c1"]),
                 "c2": float(sample["c2"]),
                 "v2": float(sample["v2"]),
+                "unit": sample.get("unit", "ng/µL"),
                 **calc
             })
         return results
@@ -134,8 +143,8 @@ class DilutionCalculations:
         for i, result in enumerate(results, 1):
             instructions += f"SAMPLE {i}: {result['name']}\n"
             instructions += "-" * 50 + "\n"
-            instructions += f"Initial concentration (c1):  {result['c1']} ng/µL\n"
-            instructions += f"Desired concentration (c2):  {result['c2']} ng/µL\n"
+            instructions += f"Initial concentration (c1):  {result['c1']} {result['unit']}\n"
+            instructions += f"Desired concentration (c2):  {result['c2']} {result['unit']}\n"
             instructions += f"Desired final volume (v2):   {result['v2']} µL\n"
             instructions += f"Dilution ratio:              {result['dilution_ratio_text']}\n"
             instructions += f"\nINSTRUCTIONS:\n"
@@ -143,7 +152,7 @@ class DilutionCalculations:
             instructions += f"2. Add {result['v_ddw']} µL of DDW (distilled water)\n"
             instructions += f"3. Mix gently by vortexing or pipetting up and down\n"
             instructions += f"4. Final volume: {result['total_volume']} µL\n"
-            instructions += f"5. Final concentration: {result['c2']} ng/µL\n\n"
+            instructions += f"5. Final concentration: {result['c2']} {result['unit']}\n\n"
         
         return instructions
 

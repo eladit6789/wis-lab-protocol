@@ -1,6 +1,26 @@
 """Tests for nucleic acid dilution calculations."""
 import unittest
+from html.parser import HTMLParser
+
 from dilution_calculations import DilutionCalculations, DilutionCalculationError
+
+
+class DownloadFormParser(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.in_download_form = False
+        self.fields = {}
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "form" and attrs.get("id") == "download-form":
+            self.in_download_form = True
+        elif tag == "input" and self.in_download_form:
+            self.fields[attrs["name"]] = attrs.get("value", "")
+
+    def handle_endtag(self, tag):
+        if tag == "form":
+            self.in_download_form = False
 
 
 class DilutionCalculationTests(unittest.TestCase):
@@ -170,6 +190,12 @@ class DilutionCalculationTests(unittest.TestCase):
         self.assertIn("DDW", instructions)
         self.assertIn("Mix gently", instructions)
 
+    def test_invalid_units_and_non_finite_values_are_rejected(self):
+        sample = {"name": "S1", "c1": "100", "c2": "10", "v2": "100"}
+        for field, value in (("unit", "mM"), ("c1", "nan"), ("v2", "inf")):
+            with self.subTest(field=field), self.assertRaises(DilutionCalculationError):
+                DilutionCalculations([{**sample, field: value}])
+
 
 class DilutionFlaskRouteTests(unittest.TestCase):
     """Test dilution Flask routes."""
@@ -195,6 +221,7 @@ class DilutionFlaskRouteTests(unittest.TestCase):
     def test_dilution_post_with_single_sample(self):
         """POST /dilution with one sample should calculate dilution."""
         response = self.client.post('/dilution', data={
+            'action': 'calculate',
             'num_samples': '1',
             'sample_0_name': 'RNA_1',
             'sample_0_c1': '100',
@@ -202,10 +229,12 @@ class DilutionFlaskRouteTests(unittest.TestCase):
             'sample_0_c2': '10'
         })
         self.assertEqual(response.status_code, 200)
+        self.assertIn(b'Dilution Instructions', response.data)
 
     def test_dilution_post_with_multiple_samples(self):
         """POST /dilution with multiple samples should calculate all."""
         response = self.client.post('/dilution', data={
+            'action': 'calculate',
             'num_samples': '2',
             'sample_0_name': 'RNA_1',
             'sample_0_c1': '100',
@@ -217,6 +246,85 @@ class DilutionFlaskRouteTests(unittest.TestCase):
             'sample_1_c2': '20'
         })
         self.assertEqual(response.status_code, 200)
+        self.assertIn(b'Sample: DNA_1', response.data)
+
+    def test_update_preserves_sample_positions_and_unit(self):
+        response = self.client.post('/dilution', data={
+            'action': 'update_samples',
+            'num_samples': '3',
+            'sample_0_name': 'RNA_1',
+            'sample_0_c1': '100',
+            'sample_0_c2': '10',
+            'sample_0_v2': '100',
+        })
+        self.assertEqual(response.status_code, 200)
+        html = response.get_data(as_text=True)
+        self.assertIn('value="RNA_1"', html)
+        self.assertIn('id="sample_2_name"', html)
+
+        response = self.client.post('/dilution', data={
+            'action': 'update_samples',
+            'num_samples': '3',
+            'sample_1_name': 'RNA_2',
+            'sample_1_c1': '100',
+            'sample_1_c2': '10',
+            'sample_1_v2': '100',
+            'sample_1_unit': 'µM',
+        })
+        self.assertEqual(response.status_code, 200)
+        html = response.get_data(as_text=True)
+        self.assertIn('id="sample_2_name"', html)
+        self.assertIn('value="RNA_2"', html)
+        self.assertIn('<option value="µM" selected>', html)
+        self.assertLess(html.index('Sample 2</h3>'), html.index('value="RNA_2"'))
+        self.assertLess(html.index('value="RNA_2"'), html.index('Sample 3</h3>'))
+
+    def test_calculation_and_download_preserve_per_sample_units(self):
+        response = self.client.post('/dilution', data={
+            'action': 'calculate',
+            'num_samples': '2',
+            'sample_0_name': 'RNA & DNA',
+            'sample_0_c1': '100',
+            'sample_0_c2': '10',
+            'sample_0_v2': '100',
+            'sample_0_unit': 'µM',
+            'sample_1_name': 'S2',
+            'sample_1_c1': '200',
+            'sample_1_c2': '20',
+            'sample_1_v2': '50',
+            'sample_1_unit': 'ng/µL',
+        })
+        html = response.get_data(as_text=True)
+        self.assertIn('10.0 µM', html)
+        self.assertIn('20.0 ng/µL', html)
+        parser = DownloadFormParser()
+        parser.feed(html)
+        download = self.client.post('/dilution', data=parser.fields)
+        self.assertEqual(download.status_code, 200)
+        self.assertEqual(download.mimetype, 'text/plain')
+        self.assertIn('attachment;', download.headers['Content-Disposition'])
+        self.assertIn('dilution_instructions.txt', download.headers['Content-Disposition'])
+        text = download.get_data(as_text=True)
+        self.assertIn('RNA & DNA', text)
+        self.assertIn('Final concentration: 10.0 µM', text)
+        self.assertIn('Final concentration: 20.0 ng/µL', text)
+        self.assertIn('Add 10.0 µL of stock solution', text)
+
+    def test_invalid_or_incomplete_submissions_report_errors(self):
+        for action, changes, message in (
+            ('calculate', {'sample_0_c2': ''}, 'all fields for sample 1'),
+            ('download', {'sample_0_unit': 'mM'}, 'Invalid concentration unit'),
+            ('download', {'sample_0_c1': 'nan'}, 'must be finite'),
+        ):
+            data = {
+                'action': action, 'num_samples': '1', 'sample_0_name': 'S1',
+                'sample_0_c1': '100', 'sample_0_c2': '10', 'sample_0_v2': '100',
+            }
+            data.update(changes)
+            with self.subTest(action=action, changes=changes):
+                response = self.client.post('/dilution', data=data)
+                self.assertIn(message, response.get_data(as_text=True))
+                self.assertNotIn('attachment', response.headers.get('Content-Disposition', ''))
 
 
 if __name__ == "__main__":

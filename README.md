@@ -30,7 +30,7 @@ Because these setups depend on cell strains, well formats, treatments, plasmid c
 
 ### Additional Lab Protocols & Standalone Tools
 * **RNA & Molecular Biology:** Generate protocols for **cDNA synthesis** and **Direct-zol RNA isolation**.
-* **Nucleic Acid Dilution Calculator:** A standalone multi-sample calculator for everyday bench prep (exportable as a `.txt` file).
+* **Nucleic Acid Dilution Calculator:** A standalone multi-sample calculator for everyday bench prep (exportable as a `.txt` file). Choose ng/µL or µM per sample; initial and final concentrations must use the same unit, and no conversion is performed.
 
 ---
 

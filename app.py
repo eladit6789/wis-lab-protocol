@@ -1082,70 +1082,45 @@ def nucleic_acid_dilution():
             error_message = f"Invalid number of samples: {str(e)}"
             num_samples = 1
 
-        # Collect sample data
         samples = []
         for i in range(num_samples):
-            sample_name = request.form.get(f"sample_{i}_name", "").strip()
-            c1_str = request.form.get(f"sample_{i}_c1", "").strip()
-            c2_str = request.form.get(f"sample_{i}_c2", "").strip()
-            v2_str = request.form.get(f"sample_{i}_v2", "").strip()
+            samples.append({
+                "name": request.form.get(f"sample_{i}_name", "").strip(),
+                "c1": request.form.get(f"sample_{i}_c1", "").strip(),
+                "c2": request.form.get(f"sample_{i}_c2", "").strip(),
+                "v2": request.form.get(f"sample_{i}_v2", "").strip(),
+                "unit": request.form.get(f"sample_{i}_unit", "ng/µL").strip(),
+            })
 
-            if sample_name or c1_str or c2_str or v2_str:
-                samples.append({
-                    "name": sample_name,
-                    "c1": c1_str,
-                    "c2": c2_str,
-                    "v2": v2_str
-                })
-
-        if action == "calculate" and samples and not error_message:
+        if action in ("calculate", "download") and not error_message:
             try:
-                # Prepare samples for calculation
                 calc_samples = []
-                for sample in samples:
-                    if sample["name"] and sample["c1"] and sample["c2"] and sample["v2"]:
-                        calc_samples.append({
-                            "name": sample["name"],
-                            "c1": float(sample["c1"]),
-                            "c2": float(sample["c2"]),
-                            "v2": float(sample["v2"])
-                        })
-
+                for i, sample in enumerate(samples, 1):
+                    fields = [sample[key] for key in ("name", "c1", "c2", "v2")]
+                    if any(fields):
+                        if not all(fields):
+                            raise DilutionCalculationError(
+                                f"Please fill in all fields for sample {i}"
+                            )
+                        calc_samples.append(sample)
                 if not calc_samples:
-                    error_message = "Please fill in all fields for at least one sample"
+                    raise DilutionCalculationError(
+                        "Please fill in all fields for at least one sample"
+                    )
+
+                calc = DilutionCalculations(calc_samples)
+                if action == "download":
+                    return send_file(
+                        io.BytesIO(calc.get_instructions().encode("utf-8")),
+                        mimetype="text/plain",
+                        as_attachment=True,
+                        download_name="dilution_instructions.txt",
+                    )
                 else:
-                    calc = DilutionCalculations(calc_samples)
                     results = calc.calculate_all_dilutions()
                     calculations_complete = True
-
             except DilutionCalculationError as e:
                 error_message = f"Calculation error: {str(e)}"
-            except ValueError as e:
-                error_message = f"Invalid input: {str(e)}"
-
-        elif action == "download" and results:
-            # Generate downloadable text file
-            try:
-                calc_samples = [
-                    {
-                        "name": result["name"],
-                        "c1": result["c1"],
-                        "c2": result["c2"],
-                        "v2": result["v2"]
-                    }
-                    for result in results
-                ]
-                calc = DilutionCalculations(calc_samples)
-                instructions = calc.get_instructions()
-
-                return send_file(
-                    io.BytesIO(instructions.encode('utf-8')),
-                    mimetype="text/plain",
-                    as_attachment=True,
-                    download_name="dilution_instructions.txt"
-                )
-            except Exception as e:
-                error_message = f"Download error: {str(e)}"
 
     return render_template(
         "dilution_template.html",

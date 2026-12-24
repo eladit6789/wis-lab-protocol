@@ -148,7 +148,7 @@
             font-size: 0.95em;
         }
 
-        .input-field input {
+        .input-field input, .input-field select {
             padding: 10px;
             border: 1px solid #ddd;
             border-radius: 4px;
@@ -399,6 +399,7 @@
         <!-- Info Box -->
         <div class="info-box">
             <strong>💡 How to use:</strong> Enter the initial concentration (c₁), desired final concentration (c₂), and desired final volume (v₂). 
+            Select the same concentration unit for c₁ and c₂; no unit conversion is performed.
             The calculator will tell you how much stock solution and distilled water (DDW) to mix for each sample.
         </div>
 
@@ -417,7 +418,7 @@
                 <!-- Number of Samples -->
                 <div class="sample-controls">
                     <label for="num_samples">Number of samples:</label>
-                    <input type="number" id="num_samples" name="num_samples" value="{{ num_samples }}" min="1" max="20">
+                    <input type="number" id="num_samples" name="num_samples" value="{{ num_samples }}" min="1" max="20" required>
                     <button type="submit" name="action" value="update_samples">Update</button>
                 </div>
 
@@ -439,7 +440,7 @@
                                 <label for="sample_{{ i }}_c1">Initial Concentration (c₁) *</label>
                                 <input type="number" id="sample_{{ i }}_c1" name="sample_{{ i }}_c1" 
                                        value="{{ samples[i].get('c1', '') if samples else '' }}" step="0.01" placeholder="e.g., 100">
-                                <div class="help-text">ng/µL or µM</div>
+                                <div class="help-text">Use the selected concentration unit</div>
                             </div>
                         </div>
 
@@ -448,14 +449,23 @@
                                 <label for="sample_{{ i }}_c2">Desired Concentration (c₂) *</label>
                                 <input type="number" id="sample_{{ i }}_c2" name="sample_{{ i }}_c2" 
                                        value="{{ samples[i].get('c2', '') if samples else '' }}" step="0.01" placeholder="e.g., 10">
-                                <div class="help-text">ng/µL or µM</div>
+                                <div class="help-text">Use the selected concentration unit</div>
                             </div>
-
                             <div class="input-field">
                                 <label for="sample_{{ i }}_v2">Desired Final Volume (v₂) *</label>
                                 <input type="number" id="sample_{{ i }}_v2" name="sample_{{ i }}_v2" 
                                        value="{{ samples[i].get('v2', '') if samples else '' }}" step="0.1" placeholder="e.g., 100">
                                 <div class="help-text">µL</div>
+                            </div>
+                        </div>
+                        <div class="input-group">
+                            <div class="input-field">
+                                <label for="sample_{{ i }}_unit">Concentration unit (c₁ and c₂)</label>
+                                <select id="sample_{{ i }}_unit" name="sample_{{ i }}_unit">
+                                    {% set unit = samples[i].get('unit', 'ng/µL') if samples else 'ng/µL' %}
+                                    <option value="ng/µL" {% if unit == 'ng/µL' %}selected{% endif %}>ng/µL</option>
+                                    <option value="µM" {% if unit == 'µM' %}selected{% endif %}>µM</option>
+                                </select>
                             </div>
                         </div>
                     </div>
@@ -481,11 +491,11 @@
                 <div class="result-grid">
                     <div class="result-item">
                         <div class="label">Initial Concentration (c₁)</div>
-                        <div class="value">{{ result.c1 }} ng/µL</div>
+                        <div class="value">{{ result.c1 }} {{ result.unit }}</div>
                     </div>
                     <div class="result-item">
                         <div class="label">Desired Concentration (c₂)</div>
-                        <div class="value">{{ result.c2 }} ng/µL</div>
+                        <div class="value">{{ result.c2 }} {{ result.unit }}</div>
                     </div>
                     <div class="result-item">
                         <div class="label">Final Volume (v₂)</div>
@@ -504,17 +514,21 @@
                         <li>Add <strong>{{ result.v_ddw }} µL</strong> of DDW (distilled water)</li>
                         <li>Mix gently by vortexing or pipetting up and down (avoid bubbles)</li>
                         <li>Final total volume: <strong>{{ result.total_volume }} µL</strong></li>
-                        <li>Final concentration: <strong>{{ result.c2 }} ng/µL</strong></li>
+                        <li>Final concentration: <strong>{{ result.c2 }} {{ result.unit }}</strong></li>
                     </ol>
                 </div>
             </div>
             {% endfor %}
 
             <!-- Download Instructions -->
-            <form method="POST" style="text-align: center;">
+            <form method="POST" id="download-form" style="text-align: center;">
                 <input type="hidden" name="action" value="download">
+                <input type="hidden" name="num_samples" value="{{ results|length }}">
                 {% for result in results %}
-                <input type="hidden" name="samples" value="{{ result | tojson }}">
+                {% set i = loop.index0 %}
+                {% for field in ('name', 'c1', 'c2', 'v2', 'unit') %}
+                <input type="hidden" name="sample_{{ i }}_{{ field }}" value="{{ result[field] }}">
+                {% endfor %}
                 {% endfor %}
                 <button type="submit" class="download-btn">📥 Download Instructions as Text</button>
             </form>
