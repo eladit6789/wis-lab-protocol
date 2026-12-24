@@ -4,12 +4,16 @@ import math
 
 from docx import Document
 
+from document_numbers import ROUNDING_NOTE, format_document_number
+
 
 SOURCE = "Zymo Research Direct-zol RNA Miniprep manual, R2050–R2053, pp. 1, 5 and 7."
 
 
-def build_direct_zol_protocol(num_samples, lysate_volume, elution_volume, dnase):
+def build_direct_zol_protocol(num_samples, lysate_volume, elution_volume, dnase,
+                              number_formatter=None):
     """Build a protocol for equal volumes of TRIzol-lysed samples."""
+    number = number_formatter or (lambda value: f"{value:g}")
     if isinstance(num_samples, bool) or not isinstance(num_samples, int) or num_samples < 1:
         raise ValueError("Number of samples must be a positive whole number.")
     if not math.isfinite(lysate_volume) or lysate_volume <= 0:
@@ -63,9 +67,9 @@ def build_direct_zol_protocol(num_samples, lysate_volume, elution_volume, dnase)
         )
 
     steps = [
-        f"For each sample, mix {lysate_volume:g} µL lysate thoroughly with "
-        f"{lysate_volume:g} µL 95–100% ethanol.",
-        f"Load the {mixture_volume:g} µL mixture onto one spin column in a collection tube. "
+        f"For each sample, mix {number(lysate_volume)} µL lysate thoroughly with "
+        f"{number(lysate_volume)} µL 95–100% ethanol.",
+        f"Load the {number(mixture_volume)} µL mixture onto one spin column in a collection tube. "
         f"Load no more than 700 µL at a time; centrifuge and reload as needed "
         f"({math.ceil(mixture_volume / 700)} load(s) per sample). "
         "Discard flow-through and place the column in a new collection tube after loading.",
@@ -83,7 +87,7 @@ def build_direct_zol_protocol(num_samples, lysate_volume, elution_volume, dnase)
         "flow-through. Repeat this wash once more.",
         "Add 700 µL prepared RNA Wash Buffer and centrifuge for 1 minute. "
         "Transfer the column carefully to an RNase-free tube, avoiding wash-buffer carryover.",
-        f"Apply {elution_volume:g} µL DNase/RNase-free water directly to the column "
+        f"Apply {number(elution_volume)} µL DNase/RNase-free water directly to the column "
         "matrix and centrifuge to elute the RNA. Use immediately or store frozen.",
     ])
     return {
@@ -103,8 +107,9 @@ def create_direct_zol_document(protocol):
     doc = Document()
     doc.add_heading("RNA Isolation: Direct-zol Miniprep", 0)
     doc.add_paragraph(f"Samples: {protocol['num_samples']}")
-    doc.add_paragraph(f"TRIzol lysate per sample: {protocol['lysate_volume']:g} µL")
+    doc.add_paragraph(f"TRIzol lysate per sample: {format_document_number(protocol['lysate_volume'])} µL")
     doc.add_paragraph(f"DNase treatment: {'Included' if protocol['dnase'] else 'Omitted'}")
+    doc.add_paragraph(ROUNDING_NOTE)
     doc.add_heading("Before starting", level=1)
     for note in protocol["preparation"]:
         doc.add_paragraph(note, style="List Bullet")
@@ -117,14 +122,18 @@ def create_direct_zol_document(protocol):
     for reagent in protocol["reagents"]:
         cells = table.add_row().cells
         cells[0].text = reagent["name"]
-        cells[1].text = f"{reagent['per_sample']:g}"
-        cells[2].text = f"{reagent['total']:g}"
+        cells[1].text = format_document_number(reagent["per_sample"])
+        cells[2].text = format_document_number(reagent["total"])
     doc.add_heading("Procedure", level=1)
     doc.add_paragraph(
         "Work at room temperature. Centrifuge at 10,000–16,000 × g for 30 seconds "
         "unless a different time is specified."
     )
-    for step in protocol["steps"]:
+    word_steps = build_direct_zol_protocol(
+        protocol["num_samples"], protocol["lysate_volume"], protocol["elution_volume"],
+        protocol["dnase"], format_document_number
+    )["steps"]
+    for step in word_steps:
         doc.add_paragraph(step, style="List Number")
     doc.add_paragraph(f"Source: {protocol['source']}")
     return doc

@@ -5,6 +5,11 @@ from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Emu, Inches, Pt, RGBColor
 
+from document_numbers import ROUNDING_NOTE, format_document_number
+from hbs_procedure import build_hbs_procedure
+from jetpei_procedure import build_jetpei_procedure
+from jetprime_procedure import build_jetprime_procedure
+
 
 _TABLE_BORDER_COLOR = "000000"
 _BLACK = RGBColor(0, 0, 0)
@@ -85,16 +90,16 @@ def _format_table(
 def _format_volume(volume_ul):
     if volume_ul is None:
         return "Requires confirmation"
-    value = f"{volume_ul:.3f}".rstrip("0").rstrip(".")
+    value = format_document_number(volume_ul)
     return f"{value} µL"
 
 
 def _format_number(value):
-    return f"{value:.10f}".rstrip("0").rstrip(".")
+    return format_document_number(value)
 
 
 def _format_amount(amount):
-    return f"{amount:g}"
+    return format_document_number(amount)
 
 
 def _format_stock_concentration(concentration):
@@ -204,7 +209,7 @@ def add_plate_layout(document, plate_layouts, available_width):
 
 def _add_reagent_table(
     document, treatment_config, preparation_excess_percent, available_width,
-    reagent_name="JetPRIME", buffer_name="Buffer", is_hbs=False,
+    reagent_name="JetPRIME", buffer_name="Buffer", method_id="jetprime",
     representative_mixes=False
 ):
     master_mix = treatment_config["master_mix"]
@@ -220,38 +225,31 @@ def _add_reagent_table(
     for cell, text in zip(table.rows[0].cells, headers):
         cell.text = text
 
-    nucleic_acids = master_mix["nucleic_acids"]
-    for acid in nucleic_acids:
-        cells = table.add_row().cells
-        cells[0].text = acid["name"]
-        cells[1].text = _format_stock_concentration(
-            acid["stock_concentration_ng_per_ul"]
-        )
-        cells[2].text = _format_amount(acid["amount_per_well_ng"])
-        cells[3].text = _format_volume(acid["volume_per_well_ul"])
-        cells[4].text = _format_volume(acid["total_volume_ul"])
-
-    components = (
-        (
-            reagent_name,
-            master_mix["reagent_volume_per_well_ul"],
-            master_mix["reagent_volume_ul"]
-        ),
-        (
-            buffer_name,
-            master_mix["buffer_volume_per_reaction_ul"],
-            master_mix["buffer_volume_ul"]
-        )
-    ) if not is_hbs else (
-        ("DDW", master_mix["water_per_well_ul"], master_mix["water_total_ul"]),
-        ("CaCl2 (2.5 M)", master_mix["cacl2_per_well_ul"], master_mix["cacl2_total_ul"]),
-        ("2x HBS", master_mix["hbs_per_well_ul"], master_mix["hbs_total_ul"])
-    )
-    for label, per_vessel, total in components:
+    acids = [
+        (acid["name"], _format_stock_concentration(acid["stock_concentration_ng_per_ul"]),
+         _format_amount(acid["amount_per_well_ng"]), acid["volume_per_well_ul"],
+         acid["total_volume_ul"])
+        for acid in master_mix["nucleic_acids"]
+    ]
+    if method_id == "hbs":
+        rows = [
+            ("DDW", "N/A", "N/A", master_mix["water_per_well_ul"], master_mix["water_total_ul"]),
+            *acids,
+            ("CaCl2 (2.5 M)", "N/A", "N/A", master_mix["cacl2_per_well_ul"], master_mix["cacl2_total_ul"]),
+            ("2x HBS", "N/A", "N/A", master_mix["hbs_per_well_ul"], master_mix["hbs_total_ul"]),
+        ]
+    else:
+        buffer = (buffer_name, "N/A", "N/A", master_mix["buffer_volume_per_reaction_ul"],
+                  master_mix["buffer_volume_ul"])
+        reagent = (reagent_name, "N/A", "N/A", master_mix["reagent_volume_per_well_ul"],
+                   master_mix["reagent_volume_ul"])
+        rows = ([buffer, *acids, reagent] if method_id == "jetpei"
+                else [*acids, buffer, reagent])
+    for label, concentration, amount, per_vessel, total in rows:
         cells = table.add_row().cells
         cells[0].text = label
-        cells[1].text = "N/A"
-        cells[2].text = "N/A"
+        cells[1].text = concentration
+        cells[2].text = amount
         cells[3].text = _format_volume(per_vessel)
         cells[4].text = _format_volume(total)
 
@@ -271,8 +269,12 @@ def _add_reagent_table(
     note.add_run(
         f'Prepare {_format_number(master_mix["preparation_wells"])} '
         f'reaction-equivalents{" per representative mix" if representative_mixes else ""}; '
-        f'totals include {preparation_excess_percent:g}% preparation excess.'
+        f'totals include {format_document_number(preparation_excess_percent)}% preparation excess.'
     )
+    if method_id in ("jetpei", "lipofectamine"):
+        document.add_paragraph(
+            "The buffer row is the total for both tubes; follow the procedure for the split."
+        )
 
 
 def _add_step(document, action, details):
@@ -363,6 +365,7 @@ def create_protocol_document(protocol):
     _add_experimental_overview(document, protocol, available_width)
 
     document.add_heading("2. Reagent Preparation", level=1)
+    document.add_paragraph(ROUNDING_NOTE)
     if protocol.get("representative_mixes"):
         document.add_paragraph(
             "Each recipe is for one mix covering one well per selected cell type for that treatment, "
@@ -398,21 +401,30 @@ def create_protocol_document(protocol):
             protocol["culture_format_settings"].get(
                 "buffer_name", "Buffer"
             ),
-            protocol.get("method_id") == "hbs",
+            protocol.get("method_id"),
             protocol.get("representative_mixes", False)
         )
 
     document.add_heading("3. Procedure", level=1)
-    _add_procedure(document, protocol["procedure_steps"])
+    method_id = protocol["method_id"]
+    if method_id == "hbs":
+        steps = build_hbs_procedure(protocol, format_document_number)
+    elif method_id == "jetpei":
+        steps = build_jetpei_procedure(protocol, format_document_number)
+    else:
+        steps = build_jetprime_procedure(
+            protocol, protocol["manufacturer_settings"], format_document_number
+        )
+    _add_procedure(document, steps)
     if protocol.get("method_id") in ("hbs", "jetpei"):
         document.add_heading("Confirm before use", level=2)
         for confirmation in protocol["procedure_confirmations"]:
             document.add_paragraph(confirmation, style="List Bullet")
         document.add_paragraph(
             "User-selected incubation settings: "
-            f'{protocol["temperature_celsius"]:g} °C, '
-            f'{protocol["co2_percent"]:g}% CO₂; '
-            + (f'{protocol["incubation_time_hours"]:g} hours.'
+            f'{format_document_number(protocol["temperature_celsius"])} °C, '
+            f'{format_document_number(protocol["co2_percent"])}% CO₂; '
+            + (f'{format_document_number(protocol["incubation_time_hours"])} hours.'
                if protocol["incubation_time_hours"] is not None
                else "duration not specified.")
         )

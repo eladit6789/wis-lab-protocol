@@ -161,6 +161,19 @@ class CdnaCalculationTests(unittest.TestCase):
 class CdnaDocumentTests(unittest.TestCase):
     """Test cDNA protocol document generation."""
 
+    def test_document_rounds_calculated_sample_volumes_without_zeroing_small_values(self):
+        calc = CdnaCalculations(2, rna_samples=[
+            {"name": "Sample 1.234", "concentration": 150},
+            {"name": "Concentrated", "concentration": 100000},
+        ])
+        doc = generate_cdna_protocol(2, 14, calc)
+        table = doc.tables[0]
+        self.assertEqual([cell.text for cell in table.rows[1].cells],
+                         ["Sample 1.234", "150", "3.33", "10.67"])
+        self.assertEqual(table.rows[2].cells[2].text, "<0.01")
+        self.assertIn("verify exact values before use", "\n".join(p.text for p in doc.paragraphs))
+        self.assertAlmostEqual(calc.rna_samples[0]["rna_volume"], 500 / 150)
+
     def test_document_generation_succeeds(self):
         """Generate a valid Word document from cDNA calculations."""
         calc = CdnaCalculations(12)

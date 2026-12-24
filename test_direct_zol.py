@@ -91,6 +91,20 @@ class DirectZolRouteTests(unittest.TestCase):
         self.assertIn(b"at least 25", response.data)
         self.assertNotIn("attachment", response.headers.get("Content-Disposition", ""))
 
+    def test_word_rounds_reagents_and_procedure_from_unrounded_values(self):
+        data = {**self.data, "lysate_volume": "101.2345", "elution_volume": "25.6789",
+                "num_samples": "2", "action": "download_docx"}
+        response = self.client.post("/rna-isolation/direct-zol", data=data)
+        self.assertEqual(response.status_code, 200)
+        document = Document(io.BytesIO(response.data))
+        text = "\n".join(p.text for p in document.paragraphs)
+        rows = {row.cells[0].text: [cell.text for cell in row.cells]
+                for row in document.tables[0].rows[1:]}
+        self.assertEqual(rows["Ethanol (95–100%)"][1:], ["101.23", "202.47"])
+        self.assertIn("mix 101.23 µL lysate", text)
+        self.assertIn("Load the 202.47 µL mixture", text)
+        self.assertIn("Apply 25.68 µL", text)
+
 
 if __name__ == "__main__":
     unittest.main()

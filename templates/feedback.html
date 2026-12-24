@@ -1,0 +1,55 @@
+{% extends "feedback_base.html" %}
+{% block content %}
+<h1>Feedback and requests</h1>
+<p>Share feedback, report a bug, suggest a change, or request a protocol.</p>
+{% if error %}<p class="feedback-alert" role="alert">{{ error }}</p>{% endif %}
+{% for category, notice in get_flashed_messages(with_categories=true) %}
+    <p class="feedback-alert {{ category }}" role="status">{{ notice }}</p>
+{% endfor %}
+{% if not unavailable %}
+<section class="feedback-card">
+    <h2>Send feedback</h2>
+    <p>Private feedback is emailed only to the site administrator. Public feedback is saved for
+        review and appears here only after approval. All submissions are sent via Resend;
+        public submissions are stored in Neon. A hashed network identifier is temporarily
+        stored for rate limiting. Do not include confidential or unpublished research data,
+        credentials, or personal information.</p>
+    <form method="post" action="{{ url_for('feedback.index') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label for="category">Category</label>
+        <select id="category" name="category" required>
+            {% for value, label in categories.items() %}
+            <option value="{{ value }}"{% if request.form.get('category') == value %} selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+        <label for="message">Message</label>
+        <textarea id="message" name="message" maxlength="4000" required>{{ request.form.get('message', '') }}</textarea>
+        <fieldset>
+            <legend>Visibility</legend>
+            <label class="feedback-choice"><input type="radio" name="visibility" value="private"
+                {% if request.form.get('visibility', 'private') != 'public' %}checked{% endif %}> Private</label>
+            <label class="feedback-choice"><input type="radio" name="visibility" value="public"
+                {% if request.form.get('visibility') == 'public' %}checked{% endif %}> Public after approval</label>
+        </fieldset>
+        <button type="submit">Send feedback</button>
+    </form>
+</section>
+<section class="feedback-card">
+    <h2>Public feedback</h2>
+    {% for item in approved %}
+    <article class="feedback-entry">
+        <strong>{{ categories[item.category] }}</strong>
+        <time>{{ item.created_at.strftime('%Y-%m-%d') }}</time>
+        <p>{{ item.message }}</p>
+    </article>
+    {% else %}
+    <p>No public feedback on this page.</p>
+    {% endfor %}
+    <div class="feedback-pagination">
+        {% if page > 1 %}<a href="{{ url_for('feedback.index', page=page-1) }}">Previous</a>{% endif %}
+        {% if has_next %}<a href="{{ url_for('feedback.index', page=page+1) }}">Next</a>{% endif %}
+    </div>
+</section>
+{% endif %}
+<p><a href="{{ url_for('feedback.admin') }}">Administrator sign in</a></p>
+{% endblock %}

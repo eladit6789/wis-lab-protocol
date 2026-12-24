@@ -28,8 +28,10 @@ def _method_name(protocol, manufacturer_settings):
     )
 
 
-def build_jetprime_procedure(protocol, manufacturer_settings):
+def build_jetprime_procedure(protocol, manufacturer_settings, number_formatter=None):
     """Build ordered, source-grounded procedure content for the Word renderer."""
+    volume = number_formatter or _format_volume
+    number = number_formatter or (lambda value: f"{value:g}")
     culture_format = protocol["culture_format"]
     culture_label = protocol["culture_format_settings"]["label"]
     manufacturer_protocol = manufacturer_settings["manufacturer_protocol"]
@@ -68,7 +70,7 @@ def build_jetprime_procedure(protocol, manufacturer_settings):
             ))
         else:
             seed_details.append(_segment(
-                f' in {seeding["medium_volume_ml_per_vessel"]:g} mL '
+                f' in {number(seeding["medium_volume_ml_per_vessel"])} mL '
                 "growth medium (the volume during transfection)."
             ))
 
@@ -131,7 +133,7 @@ def build_jetprime_procedure(protocol, manufacturer_settings):
                 acid_segments.extend([
                     _segment(acid["name"]),
                     _segment(
-                        f' {_format_volume(acid["total_volume_ul"])} µL',
+                        f' {volume(acid["total_volume_ul"])} µL',
                         True
                     )
                 ])
@@ -146,7 +148,7 @@ def build_jetprime_procedure(protocol, manufacturer_settings):
                     *acid_segments,
                     _segment(" to "),
                     _segment(
-                        f'{_format_volume(half_buffer_volume)} µL',
+                        f'{volume(half_buffer_volume)} µL',
                         True
                     ),
                     _segment(f' of {dna_protocol["buffer_name"]}.')
@@ -160,7 +162,7 @@ def build_jetprime_procedure(protocol, manufacturer_settings):
                     *acid_segments,
                     _segment(" to "),
                     _segment(
-                        f'{_format_volume(master_mix["buffer_volume_ul"])} µL',
+                        f'{volume(master_mix["buffer_volume_ul"])} µL',
                         True
                     ),
                     _segment(f' {dna_protocol["buffer_name"]}.')
@@ -241,14 +243,14 @@ def build_jetprime_procedure(protocol, manufacturer_settings):
                     f'Dilute Reagent: {config["treatment"]}: add '
                 ),
                 _segment(
-                    f'{_format_volume(reagent_volume)} µL',
+                    f'{volume(reagent_volume)} µL',
                     True
                 ),
                 _segment(
                     f' of {reagent_name} to '
                 ),
                 _segment(
-                    f'{_format_volume(half_buffer_volume)} µL',
+                    f'{volume(half_buffer_volume)} µL',
                     True
                 ),
                 _segment(
@@ -269,7 +271,7 @@ def build_jetprime_procedure(protocol, manufacturer_settings):
                     f'{config["treatment"]}: add '
                 ),
                 _segment(
-                    f'{_format_volume(reagent_volume)} µL',
+                    f'{volume(reagent_volume)} µL',
                     True
                 ),
                 _segment(
@@ -338,7 +340,7 @@ def build_jetprime_procedure(protocol, manufacturer_settings):
                 ]
             add_cell_substeps.append([
                 _segment(f'{config["treatment"]}: add '),
-                _segment(f"{transfection_volume:g} µL", True),
+                _segment(f"{number(transfection_volume)} µL", True),
                 _segment(
                     (" of prepared mixture to each chosen well covered by the mix."
                      if representative_mixes else
@@ -372,15 +374,15 @@ def build_jetprime_procedure(protocol, manufacturer_settings):
             if is_lipofectamine:
                 incubation_details.append(_segment(
                     " The manufacturer specifies 37 °C; the app's selected "
-                    f'settings are {protocol["temperature_celsius"]:g} °C '
-                    f'and {protocol["co2_percent"]:g}% CO₂, with CO₂ not '
+                    f'settings are {number(protocol["temperature_celsius"])} °C '
+                    f'and {number(protocol["co2_percent"])}% CO₂, with CO₂ not '
                     "specified by the source."
                 ))
             else:
                 incubation_details.append(_segment(
                     " Use the selected settings of "
-                    f'{protocol["temperature_celsius"]:g} °C and '
-                    f'{protocol["co2_percent"]:g}% CO₂; temperature and CO₂ '
+                    f'{number(protocol["temperature_celsius"])} °C and '
+                    f'{number(protocol["co2_percent"])}% CO₂; temperature and CO₂ '
                     "are not specified by the manufacturer short protocol."
                 ))
         else:
@@ -389,19 +391,19 @@ def build_jetprime_procedure(protocol, manufacturer_settings):
                     "The post-transfection incubation duration is not "
                     "specified by the manufacturer short protocol. Use the "
                     "selected settings of "
-                    f'{protocol["temperature_celsius"]:g} °C and '
-                    f'{protocol["co2_percent"]:g}% CO₂; temperature and CO₂ '
+                    f'{number(protocol["temperature_celsius"])} °C and '
+                    f'{number(protocol["co2_percent"])}% CO₂; temperature and CO₂ '
                     "are not specified by the manufacturer short protocol."
                 )
             ]
     else:
         incubation_details = [
             _segment("Incubate for "),
-            _segment(f"{selected_hours:g} hours", True),
+            _segment(f"{number(selected_hours)} hours", True),
             _segment(" at "),
             _segment(
-                f'{protocol["temperature_celsius"]:g} °C and '
-                f'{protocol["co2_percent"]:g}% CO₂',
+                f'{number(protocol["temperature_celsius"])} °C and '
+                f'{number(protocol["co2_percent"])}% CO₂',
                 True
             ),
             _segment(" (user-selected duration; ")

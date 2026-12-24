@@ -10,7 +10,9 @@ def _volume(value):
     return f"{value:.10g}"
 
 
-def build_jetpei_procedure(protocol):
+def build_jetpei_procedure(protocol, number_formatter=None):
+    volume = number_formatter or _volume
+    number = number_formatter or (lambda value: f"{value:g}")
     is_10cm = protocol["culture_format"] == "100_mm_dish"
     diluent = protocol["culture_format_settings"]["buffer_name"]
     steps = [
@@ -29,21 +31,21 @@ def build_jetpei_procedure(protocol):
     for config in protocol["treatment_configs"]:
         mix = config["master_mix"]
         additions = [
-            f'1. Tube 1: add {_volume(mix["diluent_per_tube_total_ul"])} µL '
-            f'{diluent} ({_volume(mix["diluent_per_tube_ul"])} µL per vessel).'
+            f'1. Tube 1: add {volume(mix["diluent_per_tube_total_ul"])} µL '
+            f'{diluent} ({volume(mix["diluent_per_tube_ul"])} µL per vessel).'
         ]
         for index, acid in enumerate(mix["nucleic_acids"], 2):
             additions.append(
                 f'{index}. Tube 1: add {acid["name"]}: '
-                f'{_volume(acid["total_volume_ul"])} µL total '
-                f'({_volume(acid["volume_per_well_ul"])} µL and '
-                f'{_volume(acid["amount_per_well_ng"])} ng per vessel).'
+                f'{volume(acid["total_volume_ul"])} µL total '
+                f'({volume(acid["volume_per_well_ul"])} µL and '
+                f'{volume(acid["amount_per_well_ng"])} ng per vessel).'
             )
         additions.append(
-            f'Tube 2: add {_volume(mix["diluent_per_tube_total_ul"])} µL '
-            f'{diluent}, then {_volume(mix["reagent_volume_ul"])} µL '
+            f'Tube 2: add {volume(mix["diluent_per_tube_total_ul"])} µL '
+            f'{diluent}, then {volume(mix["reagent_volume_ul"])} µL '
             f'{"jetPEI" if is_10cm else "PEI (1 mg/mL stock)"} '
-            f'({_volume(mix["reagent_volume_per_well_ul"])} µL per vessel).'
+            f'({volume(mix["reagent_volume_per_well_ul"])} µL per vessel).'
         )
         if is_10cm:
             additions.extend([
@@ -59,7 +61,7 @@ def build_jetpei_procedure(protocol):
                 "Incubate the combined mixture for 15–30 minutes."
             ])
         additions.append(
-            f'Add {_volume(mix["transfection_mixture_volume_per_reaction_ul"])} µL '
+            f'Add {volume(mix["transfection_mixture_volume_per_reaction_ul"])} µL '
             "of the combined mixture per assigned vessel, dropwise, onto cells "
             "in standard medium. "
             + ("Gently rock each dish in a figure-8 pattern. " if is_10cm else
@@ -71,10 +73,10 @@ def build_jetpei_procedure(protocol):
             f'Prepare {config["treatment"]}',
             (f'For one representative mix covering {config["number_of_wells"]} '
              f'{"vessel" if config["number_of_wells"] == 1 else "vessels"}, '
-             f'prepare {mix["preparation_wells"]:g} reaction-equivalents, including excess. '
+             f'prepare {number(mix["preparation_wells"])} reaction-equivalents, including excess. '
              "Decide how many separate mixes are needed; adjust for incomplete sets."
              if protocol.get("representative_mixes") else
-             f'Prepare {mix["preparation_wells"]:g} reaction-equivalents for '
+             f'Prepare {number(mix["preparation_wells"])} reaction-equivalents for '
              f'{config["number_of_wells"]} vessels, including the selected excess.'),
             additions
         ))
@@ -82,9 +84,9 @@ def build_jetpei_procedure(protocol):
         hours = protocol["incubation_time_hours"]
         steps.append(_step(
             "Incubate and harvest",
-            (f'Incubate for {_volume(hours)} hours at '
-             f'{protocol["temperature_celsius"]:g} °C, '
-             f'{protocol["co2_percent"]:g}% CO₂. '
+            (f'Incubate for {volume(hours)} hours at '
+             f'{number(protocol["temperature_celsius"])} °C, '
+             f'{number(protocol["co2_percent"])}% CO₂. '
              if hours is not None else
              "Confirm the post-transfection incubation duration before harvest. ")
             + "The example uses 8 hours at 37 °C. For its RNA isolation workflow, "
@@ -95,7 +97,7 @@ def build_jetpei_procedure(protocol):
         steps.append(_step(
             "Post-transfection incubation",
             "The older separate-tube protocol does not specify a harvest time. "
-            + (f'The selected duration is {_volume(protocol["incubation_time_hours"])} hours.'
+            + (f'The selected duration is {volume(protocol["incubation_time_hours"])} hours.'
                if protocol["incubation_time_hours"] is not None
                else "Confirm the duration before harvesting.")
         ))

@@ -10,7 +10,9 @@ def _volume(value):
     return f"{value:.10g}"
 
 
-def build_hbs_procedure(protocol):
+def build_hbs_procedure(protocol, number_formatter=None):
+    volume = number_formatter or _volume
+    number = number_formatter or (lambda value: f"{value:g}")
     steps = [
         _step(
             "Day 1: seed cells",
@@ -26,27 +28,27 @@ def build_hbs_procedure(protocol):
     for config in protocol["treatment_configs"]:
         mix = config["master_mix"]
         additions = [
-            f'Add DDW: {_volume(mix["water_total_ul"])} µL total '
-            f'({_volume(mix["water_per_well_ul"])} µL per well).'
+            f'Add DDW: {volume(mix["water_total_ul"])} µL total '
+            f'({volume(mix["water_per_well_ul"])} µL per well).'
         ]
         for acid in mix["nucleic_acids"]:
             additions.append(
-                f'Add {acid["name"]}: {_volume(acid["total_volume_ul"])} µL '
-                f'total ({_volume(acid["volume_per_well_ul"])} µL and '
-                f'{_volume(acid["amount_per_well_ng"])} ng per well).'
+                f'Add {acid["name"]}: {volume(acid["total_volume_ul"])} µL '
+                f'total ({volume(acid["volume_per_well_ul"])} µL and '
+                f'{volume(acid["amount_per_well_ng"])} ng per well).'
             )
         additions.append(
-            f'Add 2.5 M CaCl2: {_volume(mix["cacl2_total_ul"])} µL total '
-            f'({_volume(mix["cacl2_per_well_ul"])} µL per well).'
+            f'Add 2.5 M CaCl2: {volume(mix["cacl2_total_ul"])} µL total '
+            f'({volume(mix["cacl2_per_well_ul"])} µL per well).'
         )
         additions.append(
-            f'The DNA/CaCl2 mixture is {_volume(50 * mix["preparation_wells"])} '
+            f'The DNA/CaCl2 mixture is {volume(50 * mix["preparation_wells"])} '
             "µL total. Vortex 2x HBS well at speed 8. Set the vortex to speed "
             "2 and check that it is not too strong."
         )
         additions.append(
-            f'Add {_volume(mix["hbs_total_ul"])} µL 2x HBS dropwise '
-            f'({_volume(mix["hbs_per_well_ul"])} µL per well) to the '
+            f'Add {volume(mix["hbs_total_ul"])} µL 2x HBS dropwise '
+            f'({volume(mix["hbs_per_well_ul"])} µL per well) to the '
             "DNA/CaCl2 mixture while vortexing. Briefly vortex afterwards; "
             "do not spin down. The example describes preparing 2–3 samples together."
         )
@@ -54,11 +56,11 @@ def build_hbs_procedure(protocol):
             f'Prepare {config["treatment"]}',
             (f'For one representative mix covering {config["number_of_wells"]} '
              f'{"well" if config["number_of_wells"] == 1 else "wells"}, '
-             f'prepare {mix["preparation_wells"]:g} reaction-equivalents in this order. '
+             f'prepare {number(mix["preparation_wells"])} reaction-equivalents in this order. '
              "Decide how many separate mixes are needed; adjust for incomplete sets."
              if protocol.get("representative_mixes") else
              f'For {config["number_of_wells"]} wells, prepare '
-             f'{mix["preparation_wells"]:g} reaction-equivalents '
+             f'{number(mix["preparation_wells"])} reaction-equivalents '
              "in this order. Total volumes include the selected preparation excess."),
             [f"{index}. {addition}" for index, addition in enumerate(additions, 1)]
         ))
@@ -76,7 +78,7 @@ def build_hbs_procedure(protocol):
         _step(
             "Post-transfection incubation",
             (
-                f'Wait {_volume(protocol["incubation_time_hours"])} hours '
+                f'Wait {volume(protocol["incubation_time_hours"])} hours '
                 "after transfection before harvesting."
                 if protocol["incubation_time_hours"] is not None
                 else "The post-transfection duration is not specified; "

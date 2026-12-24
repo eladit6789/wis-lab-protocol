@@ -1,7 +1,8 @@
 import io
 import json
 import math
-from datetime import datetime
+import os
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from flask import Flask, render_template, request, send_file
@@ -24,8 +25,24 @@ from cdna_calculations import CdnaCalculations, CdnaCalculationError
 from cdna_document import generate_cdna_protocol
 from dilution_calculations import DilutionCalculations, DilutionCalculationError
 from direct_zol import build_direct_zol_protocol, create_direct_zol_document
+from feedback import feedback
 
 app = Flask(__name__)
+app.config.update(
+    SECRET_KEY=os.environ.get("FEEDBACK_SESSION_SECRET"),
+    FEEDBACK_DATABASE_URL=os.environ.get("FEEDBACK_DATABASE_URL"),
+    FEEDBACK_RESEND_API_KEY=os.environ.get("FEEDBACK_RESEND_API_KEY"),
+    FEEDBACK_FROM_EMAIL=os.environ.get("FEEDBACK_FROM_EMAIL"),
+    FEEDBACK_TO_EMAIL=os.environ.get("FEEDBACK_TO_EMAIL"),
+    FEEDBACK_ADMIN_PASSWORD_HASH=os.environ.get("FEEDBACK_ADMIN_PASSWORD_HASH"),
+    FEEDBACK_ALLOW_LOCAL_SQLITE=os.environ.get("FEEDBACK_ALLOW_LOCAL_SQLITE") == "1",
+    FEEDBACK_TRUST_ONE_PROXY=os.environ.get("FEEDBACK_TRUST_ONE_PROXY") == "1",
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=os.environ.get("FEEDBACK_INSECURE_LOCAL") != "1",
+    PERMANENT_SESSION_LIFETIME=timedelta(minutes=30),
+)
+app.register_blueprint(feedback)
 
 METHOD_TEMPLATE_FILES = {
     "jetprime": "jetprime_template.json",

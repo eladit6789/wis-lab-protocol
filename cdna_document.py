@@ -3,6 +3,8 @@ from docx import Document
 from docx.shared import Pt, RGBColor, Inches
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 
+from document_numbers import ROUNDING_NOTE, format_document_number
+
 
 def add_heading(doc, text, level=1):
     """Add a heading to the document."""
@@ -54,13 +56,16 @@ def generate_cdna_protocol(num_samples, rna_total_volume, calculations):
     # Experiment overview
     add_heading(doc, "Experiment Overview", level=1)
     summary = calculations.summarize()
+    number = format_document_number
     add_paragraph(doc, f"Number of samples: {summary['num_samples']}")
-    add_paragraph(doc, f"RNA per sample: {summary['rna_amount_ng']:g} ng, brought to {summary['rna_total_volume']} µL with DDW")
+    add_paragraph(doc, f"RNA per sample: {number(summary['rna_amount_ng'])} ng, "
+                       f"brought to {summary['rna_total_volume']} µL with DDW")
     add_paragraph(doc, "Using ABI commercial protocol for reverse transcription")
+    add_paragraph(doc, ROUNDING_NOTE)
 
     add_heading(doc, "Step 1: Prepare RNA Samples", level=1)
     add_heading(doc, "Materials", level=2)
-    add_paragraph(doc, f"• Total RNA ({summary['rna_amount_ng']:g} ng per sample; typically 200–500 ng)")
+    add_paragraph(doc, f"• Total RNA ({number(summary['rna_amount_ng'])} ng per sample; typically 200–500 ng)")
     add_paragraph(doc, "• Nuclease-free water (DDW)")
 
     add_heading(doc, "Protocol", level=2)
@@ -69,11 +74,10 @@ def generate_cdna_protocol(num_samples, rna_total_volume, calculations):
         sample_data = [["Sample", "RNA concentration (ng/µL)", "RNA (µL)", "DDW (µL)"]]
         for sample in summary["rna_samples"]:
             sample_data.append([
-                sample["name"], f"{sample['concentration']:g}",
-                f"{sample['rna_volume']:.6g}", f"{sample['water_volume']:.6g}",
+                sample["name"], number(sample["concentration"]),
+                number(sample["rna_volume"]), number(sample["water_volume"]),
             ])
         add_table(doc, len(sample_data), 4, sample_data)
-        add_paragraph(doc, "Volumes are rounded for display.")
     add_paragraph(doc, "2. Prepare samples in PCR tubes or a PCR plate.")
 
     add_heading(doc, "Step 2: Prepare cDNA Mix", level=1)
@@ -86,19 +90,20 @@ def generate_cdna_protocol(num_samples, rna_total_volume, calculations):
     # Master mix table
     mix_table_data = [
         ["Reagent", "Per Reaction (µL)", f"For {summary['mix_buffer_reactions']} reactions (µL)"],
-        ["RT Buffer (10X)", f"{summary['per_reaction']['buffer']}", f"{mix_vols['buffer']:g}"],
-        ["dNTPs (100 mM)", f"{summary['per_reaction']['dntp']}", f"{mix_vols['dntp']:g}"],
-        [f"{summary['primer_name']} Primers (10 µM)", f"{summary['per_reaction']['random_primers']}", f"{mix_vols['primers']:g}"],
-        ["Reverse Transcriptase Enzyme", f"{summary['per_reaction']['enzyme']}", f"{mix_vols['enzyme']:g}"],
-        ["RNase Inhibitor", f"{summary['per_reaction']['rnase_inhibitor']}", f"{mix_vols['rnase_inhibitor']:g}"],
-        ["Total mix per sample (before RNA)", f"{summary['per_sample_mix_volume']}", ""],
+        ["RT Buffer (10X)", number(summary["per_reaction"]["buffer"]), number(mix_vols["buffer"])],
+        ["dNTPs (100 mM)", number(summary["per_reaction"]["dntp"]), number(mix_vols["dntp"])],
+        [f"{summary['primer_name']} Primers (10 µM)", number(summary["per_reaction"]["random_primers"]), number(mix_vols["primers"])],
+        ["Reverse Transcriptase Enzyme", number(summary["per_reaction"]["enzyme"]), number(mix_vols["enzyme"])],
+        ["RNase Inhibitor", number(summary["per_reaction"]["rnase_inhibitor"]), number(mix_vols["rnase_inhibitor"])],
+        ["Total mix per sample (before RNA)", number(summary["per_sample_mix_volume"]), ""],
     ]
     add_table(doc, len(mix_table_data), 3, mix_table_data)
 
     add_paragraph(doc, "")
     add_paragraph(doc, "Instructions:", bold=True)
     add_paragraph(doc, "1. Prepare the mix on ice in the listed order, adding RNase inhibitor after the enzyme.")
-    add_paragraph(doc, f"2. Add {summary['per_sample_mix_volume']:g} µL mix to each {summary['rna_total_volume']} µL prepared RNA sample.")
+    add_paragraph(doc, f"2. Add {number(summary['per_sample_mix_volume'])} µL mix "
+                       f"to each {summary['rna_total_volume']} µL prepared RNA sample.")
 
     # Add RNA and thermal cycling
     add_heading(doc, "cDNA Synthesis Reaction", level=2)

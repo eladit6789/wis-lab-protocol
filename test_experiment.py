@@ -108,6 +108,85 @@ class ExperimentBuilderTests(unittest.TestCase):
                     self.assertIn("203.9", tables)
                     self.assertIn("Confirm before use", text)
 
+    def test_transfection_word_rounding_and_reagent_order_for_all_methods(self):
+        source = test_hbs.HbsRouteTests()
+        source.setUp()
+        form = {
+            **source.form, "stage": "download_docx",
+            "jetpei_diluent_per_tube_24_well_plate": "14",
+            "acid_name_0": ["Firefly", "Renilla 1.234", "GFP"],
+            "acid_concentration_0": ["50", "28.8", "25000"],
+        }
+        preview = self.client.post("/transfection/hbs", data={**form, "stage": "generate_protocol"})
+        self.assertIn("5.208333333 µL", preview.get_data(as_text=True))
+        for method in ("hbs", "jetprime", "lipofectamine", "jetpei"):
+            with self.subTest(method=method):
+                response = self.client.post(f"/transfection/{method}", data=form)
+                self.assertEqual(response.status_code, 200)
+                document = Document(BytesIO(response.data))
+                paragraphs = "\n".join(p.text for p in document.paragraphs)
+                table = document.tables[1]
+                rows = {row.cells[0].text: [cell.text for cell in row.cells]
+                        for row in table.rows[1:]}
+                order = list(rows)
+                self.assertEqual(rows["Renilla 1.234"][3:], ["1.04 µL", "5.21 µL"])
+                self.assertEqual(rows["GFP"][3:], ["<0.01 µL", "<0.01 µL"])
+                self.assertIn("Renilla 1.234", paragraphs)
+                self.assertIn("5.21 µL", paragraphs)
+                self.assertIn("<0.01 µL", paragraphs)
+                self.assertIn("verify exact values before use", paragraphs)
+                acids = [name for name in order if name in
+                         ("Empty Vector (pGEM)", "Firefly", "Renilla 1.234", "GFP")]
+                if method == "hbs":
+                    self.assertEqual(order, ["DDW", *acids, "CaCl2 (2.5 M)", "2x HBS"])
+                else:
+                    reagent = "JetPRIME" if method == "jetprime" else (
+                        "Lipofectamine 2000" if method == "lipofectamine" else "jetPEI / PEI"
+                    )
+                    buffer = next(name for name in order if name not in acids and name != reagent)
+                    expected = ([buffer, *acids, reagent] if method == "jetpei"
+                                else [*acids, buffer, reagent])
+                    self.assertEqual(order, expected)
+                    if method in ("jetpei", "lipofectamine"):
+                        self.assertIn("buffer row is the total for both tubes", paragraphs)
+                    if method == "jetpei":
+                        self.assertEqual(rows[buffer][4], "140 µL")
+                        self.assertIn("Tube 1: add 70 µL", paragraphs)
+                        self.assertIn("Tube 2: add 70 µL", paragraphs)
+
+    def test_lipofectamine_word_rounds_split_buffer_independently(self):
+        source = test_hbs.HbsRouteTests()
+        source.setUp()
+        form = {
+            **source.form, "stage": "download_docx", "culture_format": "96_well_plate",
+            "group_replicates_0": "1", "technical_replicates": "1",
+        }
+        response = self.client.post("/transfection/lipofectamine", data=form)
+        document = Document(BytesIO(response.data))
+        paragraphs = "\n".join(p.text for p in document.paragraphs)
+        rows = {row.cells[0].text: [cell.text for cell in row.cells]
+                for row in document.tables[1].rows[1:]}
+        self.assertEqual(rows["Opti-MEM"][4], "16.67 µL")
+        self.assertIn("8.33 µL of Opti-MEM", paragraphs)
+        self.assertIn("totals may differ from displayed components", paragraphs)
+
+    def test_combined_transfection_word_rounds_without_changing_user_text(self):
+        layout, step = self.linked_transfection_steps("hbs")
+        for field in step["fields"]:
+            if field == ["acid_concentration_0", "30.0"]:
+                field[1] = "28.8"
+        self.experiment["background"] = "Sample 1.234 remains unchanged."
+        self.experiment["steps"] = [layout, step]
+        response = self.client.post("/experiment/download", json=self.experiment)
+        self.assertEqual(response.status_code, 200)
+        document = Document(BytesIO(response.data))
+        paragraphs = "\n".join(p.text for p in document.paragraphs)
+        rows = [row for table in document.tables for row in table.rows
+                if len(row.cells) == 5 and row.cells[0].text == "Renilla"]
+        self.assertEqual(rows[0].cells[3].text, "1.04 µL")
+        self.assertIn("1.04 µL", paragraphs)
+        self.assertIn("Sample 1.234 remains unchanged.", paragraphs)
+
     def test_manual_layouts_are_exported_in_order_with_exact_wells(self):
         self.experiment["steps"] = [
             {"id": "layout", "type": "plate_layout", "plates": [
