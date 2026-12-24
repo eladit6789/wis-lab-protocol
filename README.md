@@ -18,8 +18,7 @@ Because these setups depend on cell strains, well formats, treatments, plasmid c
 
 ### Experiment Builder
 * Combine an experiment's **name, background/aims, overall method, plate layout, transfection protocols, and custom steps** into a single workflow. Use custom steps to describe additional procedures from existing protocols in the order you need.
-* Add a **Direct-zol RNA isolation** step linked to selected assigned wells in an earlier plate layout. Each selected well represents a separate sample; the combined document includes a sample-to-well table and calculated reagent totals. Samples must already be lysed, and the same user-entered lysate volume applies to every sample.
-* Link a configured transfection step to selected wells in an earlier plate layout. The combined Word document shows a representative recipe for each treatment, sized for one well per selected cell type; decide how many separate mixes to prepare for the replicates. Review the selected wells in the builder: the document's plate layout may show additional wells. The standalone preview still uses pooled mixes.
+* Link a plate layout to **transfection** and **Direct-zol RNA isolation** steps using selected wells.
 * Save an **editable experiment file** to resume or share your draft later (working drafts otherwise stay in the current browser tab).
 * Export a **combined, editable Word document (`.docx`)** formatted in high-contrast black and white for easy printing.
 
@@ -40,7 +39,7 @@ Because these setups depend on cell strains, well formats, treatments, plasmid c
 
 LabProtocol's long-term goal is to grow from a set of standalone tools into a unified platform that connects multiple laboratory methods into complete experimental workflows. The following milestones are planned for future releases and are **not yet available in the app**:
 
-* **Expanded Connected Workflows:** Extend the existing plate-layout-to-Direct-zol link to other stages—for example, *Cell Culture → Transfection → Cell Lysis → RNA Extraction → Ribo-seq Library Preparation* or *cDNA Synthesis → qPCR*.
+* **Expanded Connected Workflows:** Extend the existing plate-layout links to additional experimental stages.
 * **Expanded Protocol Library:** Add additional methods used in the lab, including **polysome profiling**, **ribosome profiling (Ribo-seq)**, and **qPCR** (with longer-term plans for harvesting, protein extraction, Western blot, and IP).
 * **UI & Usability Refinements:** Continue streamlining the web interface, forms, visual design, and generated documents.
 
@@ -59,8 +58,8 @@ Use the hosted application on Render: **[Open LabProtocol](https://lab-protocol.
 1. **Build a complete experiment (Experiment Builder):**
    * From the home page, select **Open experiment builder**.
    * Enter your experiment's name, background/aims, and overall method.
-   * Add a **plate layout** before configuring a **transfection protocol**. Under **Start from plate layout**, choose a supported layout and format to prefill cell types and treatments, then configure the protocol. Alternatively, select **Link plate layout** on an existing transfection step. Review the selected wells; cell type, treatment and format must match the configuration. The combined Word document calculates each treatment recipe for one well per selected cell type, ignoring repeated wells for recipe size; it does not determine mix counts or well-to-mix assignments. Decide those yourself and adjust quantities for incomplete sets. Previously entered mix numbers are ignored. The standalone preview remains pooled.
-   * Add **RNA isolation** linked to selected wells, or add **custom steps** in the order you need. For RNA isolation, confirm the well assignments and enter the parameters for already-lysed samples.
+   * Add a **plate layout** and link selected wells to a **transfection** or **RNA isolation** step.
+   * Add **custom steps** in the order you need. For RNA isolation, confirm the well assignments and enter the parameters for already-lysed samples.
    * Save an **editable experiment file** to keep or move your draft, or download a **combined Word document**.
 2. **Use individual protocols or standalone tools:**
    * From the home page, jump directly into a specific protocol module (such as JetPRIME, Lipofectamine 2000, or RNA isolation) or the **Nucleic Acid Dilution Calculator**.
