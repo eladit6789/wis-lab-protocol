@@ -151,6 +151,7 @@ def _send_email(category, visibility, message):
         headers={
             "Authorization": "Bearer " + current_app.config["FEEDBACK_RESEND_API_KEY"],
             "Content-Type": "application/json",
+            "User-Agent": "LabProtocol/1.0",
         },
         method="POST",
     )

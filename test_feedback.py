@@ -183,6 +183,7 @@ class FeedbackTests(unittest.TestCase):
             self.assertEqual(body["to"], ["to@example.com"])
             self.assertIn("hello", body["text"])
             self.assertEqual(request.full_url, "https://api.resend.com/emails")
+            self.assertEqual(request.get_header("User-agent"), "LabProtocol/1.0")
             urlopen.assert_called_once()
 
 
