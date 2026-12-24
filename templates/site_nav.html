@@ -5,13 +5,13 @@
             <a href="{{ url_for('home') }}"{% if request.path == '/' %} aria-current="page"{% endif %}>Home</a>
             <a href="{{ url_for('experiment_builder') }}"{% if request.path == '/experiment' %} aria-current="page"{% endif %}>Experiment builder</a>
             <a href="{{ url_for('new_protocol') }}"{% if request.path == '/new-protocol' or request.path.startswith('/transfection/') or request.path in ['/jetprime', '/lipofectamine', '/cdna', '/rna-isolation/direct-zol'] %} aria-current="page"{% endif %}>Protocols</a>
-            <a href="{{ url_for('feedback.index') }}"{% if request.path.startswith('/feedback') %} aria-current="page"{% endif %}>Feedback</a>
             <details class="site-nav__tools{% if request.path == '/dilution' %} is-current{% endif %}">
                 <summary>Tools</summary>
                 <div class="site-nav__menu">
                     <a href="{{ url_for('nucleic_acid_dilution') }}"{% if request.path == '/dilution' %} aria-current="page"{% endif %}>Dilution calculator</a>
                 </div>
             </details>
+            <a href="{{ url_for('feedback.index') }}"{% if request.path.startswith('/feedback') %} aria-current="page"{% endif %}>Feedback</a>
         </div>
     </div>
 </nav>

@@ -55,6 +55,8 @@ class ExperimentBuilderTests(unittest.TestCase):
         )[0]
         self.assertIn("<summary>Tools</summary>", menu)
         self.assertIn('href="/dilution">Dilution calculator</a>', menu)
+        self.assertGreater(html.index('href="/feedback">Feedback</a>'),
+                           html.index("</details>"))
 
     def transfection_step(self, method):
         source = test_hbs.HbsRouteTests()

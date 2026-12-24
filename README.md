@@ -32,7 +32,7 @@ Because these setups depend on cell strains, well formats, treatments, plasmid c
 ### Additional Lab Protocols & Standalone Tools
 * **RNA & Molecular Biology:** Generate protocols for **cDNA synthesis** and **Direct-zol RNA isolation**.
 * **Nucleic Acid Dilution Calculator:** Prepare a chosen final volume using a calculated amount of stock solution and water (supports multiple samples and `.txt` export), or calculate how much water to add to an entire existing sample. Choose ng/µL or µM; initial and final concentrations must use the same unit, and no conversion is performed.
-* **Feedback:** Send private feedback or request public display after administrator approval (requires the configuration below).
+* **Feedback:** Send private feedback or request public display after administrator approval.
 
 ---
 
@@ -121,35 +121,12 @@ python -m unittest discover
 
 ## Feedback & Issues
 
-Use the **Feedback** page to report bugs, request changes or protocols, or share general feedback. Private submissions are emailed to the administrator and are not saved as feedback records. Public submissions are saved for moderation and appear on the site only after approval. Resend processes all submitted messages, and Neon stores submissions requested for public display. Do not include confidential or unpublished research data, credentials, or personal information.
+Use the **Feedback** page to report bugs, request changes or protocols, or share general feedback:
 
-### Configure feedback
+1. Select a category and write your message.
+2. Choose **Private** or **Public after approval**, then select **Send feedback**.
 
-The rest of the application works without these settings; the feedback page shows an unavailable message until configured. To enable it locally or on Render:
-
-1. Create a [Neon](https://neon.com/) Postgres database and obtain its connection string, including the TLS settings from Neon. The database user needs permission to create tables; the application creates them on first use. Render's local filesystem is ephemeral, so do not use a local SQLite database for hosted feedback.
-2. Create a [Resend](https://resend.com/) API key. For testing, `onboarding@resend.dev` can send only to the email address belonging to the Resend account. For other recipients, verify a domain with Resend and use a sender address on that domain.
-3. Generate a random session secret and a password hash **on your own machine**. Choose a long, unique admin password; do not share the password, hash, secret, API key, or database URL in chat or commit them to Git.
-   ```powershell
-   python -c "import secrets; print(secrets.token_urlsafe(48))"
-   python -c "import getpass; from werkzeug.security import generate_password_hash; print(generate_password_hash(getpass.getpass('Admin password: ')))"
-   ```
-4. Configure the following environment variables in Render's service settings, or in your local shell before starting the application. Do not put their values in source files.
-
-   | Variable | Value |
-   | --- | --- |
-   | `FEEDBACK_DATABASE_URL` | Neon connection string, including TLS parameters |
-   | `FEEDBACK_RESEND_API_KEY` | Resend API key |
-   | `FEEDBACK_FROM_EMAIL` | Sender address permitted by Resend |
-   | `FEEDBACK_TO_EMAIL` | Administrator's email address |
-   | `FEEDBACK_ADMIN_PASSWORD_HASH` | Generated Werkzeug password hash, not the password itself |
-   | `FEEDBACK_SESSION_SECRET` | Generated random secret, at least 32 characters |
-
-5. Deploy or restart the application. Open **Feedback**, then **Administrator sign in** to approve or hide public submissions. Check this page periodically: if email notification fails, a public submission can still be saved for review. Email-provider acceptance does not guarantee delivery.
-
-Session cookies require HTTPS. For local HTTP testing only, set `FEEDBACK_INSECURE_LOCAL=1` before starting the app; never enable it on a deployed service. A local SQLite database may be enabled explicitly with `FEEDBACK_ALLOW_LOCAL_SQLITE=1` and a SQLite URL, but it does not persist on Render.
-
-Rate limiting temporarily stores a keyed hash of the client network address in the database, not the raw address; expired entries are removed during later requests. By default it uses the immediate connection address, so users behind a reverse proxy may share a limit. Set `FEEDBACK_TRUST_ONE_PROXY=1` **only** when the application is reachable exclusively through a trusted proxy that appends the actual connecting address as the rightmost `X-Forwarded-For` value. Otherwise clients could spoof their addresses and bypass limits. Verify the deployment's proxy behavior before enabling it.
+Private submissions are emailed to the administrator and are not saved as feedback records. Public submissions are saved for moderation and appear on the site only after approval. Resend processes all submitted messages, and Neon stores submissions requested for public display. A hashed network identifier is temporarily stored to limit spam. Do not include confidential or unpublished research data, credentials, or personal information.
 
 You can still [open an issue](https://github.com/eladit6789/wis-lab-protocol/issues) instead, describing:
 1. What you tried to do
