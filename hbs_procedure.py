@@ -52,15 +52,23 @@ def build_hbs_procedure(protocol):
         )
         steps.append(_step(
             f'Prepare {config["treatment"]}',
-            f'For {config["number_of_wells"]} wells, prepare '
-            f'{mix["preparation_wells"]:g} reaction-equivalents '
-            "in this order. Total volumes include the selected preparation excess.",
+            (f'For one representative mix covering {config["number_of_wells"]} '
+             f'{"well" if config["number_of_wells"] == 1 else "wells"}, '
+             f'prepare {mix["preparation_wells"]:g} reaction-equivalents in this order. '
+             "Decide how many separate mixes are needed; adjust for incomplete sets."
+             if protocol.get("representative_mixes") else
+             f'For {config["number_of_wells"]} wells, prepare '
+             f'{mix["preparation_wells"]:g} reaction-equivalents '
+             "in this order. Total volumes include the selected preparation excess."),
             [f"{index}. {addition}" for index, addition in enumerate(additions, 1)]
         ))
     steps.extend([
         _step(
             "Add mixture to cells",
-            "Add 100 µL evenly to each assigned well; a color change may occur. "
+            ("Add 100 µL evenly to each well covered by its treatment mix; "
+             if protocol.get("representative_mixes") else
+             "Add 100 µL evenly to each assigned well; ")
+            + "a color change may occur. "
             "Move the plate to the bench afterwards because the hood vibrates. "
             "The example describes approximately 2 minutes total before "
             "addition, without a timer; confirm the timing locally."

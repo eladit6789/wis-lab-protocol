@@ -214,6 +214,12 @@
             if (draft && draft.stage === "setup") restoreSetup(draft);
         };
         restore();
+        if (body.dataset.requestMethod === "GET" && !historyDraft) {
+            const pending = readDraft("labprotocol-experiment-pending");
+            if (pending && !pending.editing && pending.method === body.dataset.methodId && pending.prefill) {
+                restoreSetup({ ...pending.prefill, replicates: "1" });
+            }
+        }
         window.addEventListener("pageshow", restore);
         document.querySelectorAll("#strain-list .strain-row, #treatment-list .strain-row").forEach(row => {
             if (!row.dataset.originalName) row.dataset.originalName = row.querySelector("input").value;

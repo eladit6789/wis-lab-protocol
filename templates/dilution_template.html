@@ -50,6 +50,10 @@
             border-radius: 5px;
         }
 
+        .info-box ul {
+            margin: 8px 0 8px 20px;
+        }
+
         .formula {
             background-color: white;
             border: 2px solid #667eea;
@@ -73,6 +77,10 @@
             color: #667eea;
             margin-bottom: 20px;
             font-size: 1.5em;
+        }
+
+        .form-section > p {
+            margin-bottom: 15px;
         }
 
         .sample-controls {
@@ -398,9 +406,53 @@
 
         <!-- Info Box -->
         <div class="info-box">
-            <strong>💡 How to use:</strong> Enter the initial concentration (c₁), desired final concentration (c₂), and desired final volume (v₂). 
-            Select the same concentration unit for c₁ and c₂; no unit conversion is performed.
-            The calculator will tell you how much stock solution and distilled water (DDW) to mix for each sample.
+            <strong>💡 Choose a method:</strong>
+            <ul>
+                <li><strong>Add water to an existing sample:</strong> Use all the liquid already in the tube. Enter its current volume and the desired concentration to find how much water to add.</li>
+                <li><strong>Prepare a new dilution:</strong> Choose the desired final volume and concentration. The calculator tells you how much stock solution to take and how much water to add.</li>
+            </ul>
+            For both methods, use the same unit for the initial and desired concentrations; no unit conversion is performed.
+        </div>
+
+        <div class="form-section" id="existing-sample">
+            <h2>Add Water to an Existing Sample</h2>
+            <p>Use the entire volume already in the tube. Enter both concentrations in the same unit; no unit conversion is performed.</p>
+            {% if water_error %}
+            <div class="error-message" role="alert"><strong>Error:</strong> {{ water_error }}</div>
+            {% endif %}
+            <form method="POST" action="{{ url_for('dilution_water_to_add') }}#existing-sample">
+                {% set water_sample = water_sample|default({}) %}
+                <div class="input-group">
+                    <div class="input-field">
+                        <label for="water_v1">Current volume (µL)</label>
+                        <input type="number" id="water_v1" name="v1" value="{{ water_sample.get('v1', '') }}" step="any" min="0" required>
+                    </div>
+                    <div class="input-field">
+                        <label for="water_c1">Current concentration</label>
+                        <input type="number" id="water_c1" name="c1" value="{{ water_sample.get('c1', '') }}" step="any" min="0" required>
+                    </div>
+                    <div class="input-field">
+                        <label for="water_c2">Desired concentration</label>
+                        <input type="number" id="water_c2" name="c2" value="{{ water_sample.get('c2', '') }}" step="any" min="0" required>
+                    </div>
+                    <div class="input-field">
+                        <label for="water_unit">Concentration unit</label>
+                        <select id="water_unit" name="unit">
+                            <option value="ng/µL" {% if water_sample.get('unit', 'ng/µL') == 'ng/µL' %}selected{% endif %}>ng/µL</option>
+                            <option value="µM" {% if water_sample.get('unit') == 'µM' %}selected{% endif %}>µM</option>
+                        </select>
+                    </div>
+                </div>
+                <button type="submit" class="btn-primary">Calculate Water to Add</button>
+            </form>
+            {% if water_result %}
+            <div class="instructions-box" aria-live="polite">
+                <h4>Water to add: {{ water_result.water }} µL</h4>
+                <p>Final volume: {{ water_result.final_volume }} µL</p>
+                <p>Desired concentration: {{ water_result.c2 }} {{ water_result.unit }}</p>
+                <p>Volumes are displayed to six significant digits. Mix the sample after adding water.</p>
+            </div>
+            {% endif %}
         </div>
 
         <!-- Error Message -->
@@ -412,9 +464,10 @@
 
         <!-- Input Form -->
         <div class="form-section">
-            <h2>Add Samples for Dilution</h2>
+            <h2>Prepare a New Dilution (Choose Final Volume)</h2>
+            <p>For each sample, enter the desired final volume. Take the calculated amount of stock solution and mix it with the calculated amount of water; you do not need to use the entire stock.</p>
             
-            <form method="POST" id="dilution-form">
+            <form method="POST" action="{{ url_for('nucleic_acid_dilution') }}" id="dilution-form">
                 <!-- Number of Samples -->
                 <div class="sample-controls">
                     <label for="num_samples">Number of samples:</label>
@@ -521,7 +574,7 @@
             {% endfor %}
 
             <!-- Download Instructions -->
-            <form method="POST" id="download-form" style="text-align: center;">
+            <form method="POST" action="{{ url_for('nucleic_acid_dilution') }}" id="download-form" style="text-align: center;">
                 <input type="hidden" name="action" value="download">
                 <input type="hidden" name="num_samples" value="{{ results|length }}">
                 {% for result in results %}

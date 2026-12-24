@@ -27,6 +27,8 @@
             const step = { id: pending.id, type: "transfection", method: pending.method, fields };
             const index = draft.steps.findIndex(item => item.id === pending.id);
             if (pending.editing && index < 0) throw new Error("The step no longer exists in the experiment.");
+            if (pending.link) step.link = pending.link;
+            else if (index >= 0 && draft.steps[index].link) step.link = draft.steps[index].link;
             if (index < 0) draft.steps.push(step);
             else draft.steps[index] = step;
             sessionStorage.setItem(draftKey, JSON.stringify(draft));

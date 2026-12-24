@@ -10,6 +10,7 @@
     };
     const fields = ["name", "background", "method"];
     const plateFormats = JSON.parse(document.getElementById("plate-formats").textContent);
+    const transfectionFormats = JSON.parse(document.getElementById("transfection-formats").textContent);
     const emptyDraft = () => ({
         format: "labprotocol-experiment", version: 1,
         name: "", background: "", aim: "", method: "", steps: []
@@ -22,6 +23,15 @@
         do {
             id = Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
         } while (draft.steps.some(step => step.id === id));
+        return id;
+    }
+
+    function newPlateId(experiment = draft) {
+        let id;
+        do {
+            id = newId();
+        } while (experiment.steps.some(step => step.id === id ||
+            (step.type === "plate_layout" && step.plates.some(plate => plate.id === id))));
         return id;
     }
 
@@ -61,13 +71,14 @@
         return button;
     }
 
-    function configure(method, step) {
+    function configure(method, step, source) {
         if (!saveDraft()) return;
         try {
             sessionStorage.setItem(pendingKey, JSON.stringify({
                 id: step ? step.id : newId(),
                 method,
-                editing: Boolean(step)
+                editing: Boolean(step),
+                ...(source || {})
             }));
         } catch (error) {
             showError("Could not start the transfection step: " + error.message);
@@ -103,6 +114,20 @@
         });
         label.appendChild(input);
         return label;
+    }
+
+    function refreshLinkedSteps(layoutId) {
+        draft.steps.forEach((step, index) => {
+            const link = step.type === "rna_isolation" ? step :
+                step.type === "transfection" ? step.link : null;
+            if (!link || link.source_layout_id !== layoutId) return;
+            const card = Array.from(stepsContainer.children).find(element => element.dataset.stepId === step.id);
+            if (!card) return;
+            const content = card.querySelector(".linked-content");
+            content.replaceChildren();
+            if (step.type === "rna_isolation") renderRnaIsolation(step, content, index);
+            else renderTransfectionLink(step, content, index);
+        });
     }
 
     function renderPlate(step, plate, plateIndex) {
@@ -274,6 +299,8 @@
             message.hidden = true;
             saveDraft();
             refresh();
+            refreshLinkedSteps(step.id);
+            refreshTransfectionSources();
         }
         const cellInput = assignmentInput("Cell type", step.cell_types);
         container.appendChild(makeButton("Assign cell type", () => {
@@ -303,6 +330,8 @@
             message.hidden = true;
             saveDraft();
             refresh();
+            refreshLinkedSteps(step.id);
+            refreshTransfectionSources();
         }));
         container.appendChild(makeButton("Remove plate", () => {
             if (!confirm("Remove this plate and its well assignments?")) return;
@@ -320,7 +349,7 @@
             "You can also select rows or columns. " +
             "Assign cell types and treatments independently. " +
             "Missing values are marked as not assigned. " +
-            "This layout does not change transfection calculations; check that they agree.";
+            "Only explicitly linked transfection steps use this layout; check that they agree.";
         card.appendChild(note);
         function renderList(key, labelText, assignmentKey) {
             const name = labelText.toLowerCase();
@@ -433,7 +462,9 @@
                 showError("Add a whole number of plates; each layout can contain at most 50 plates.");
                 return;
             }
-            for (let i = 0; i < number; i++) step.plates.push({ format: format.value, wells: {} });
+            for (let i = 0; i < number; i++) {
+                step.plates.push({ id: newPlateId(), format: format.value, wells: {} });
+            }
             message.hidden = true;
             saveDraft(); render();
         }));
@@ -441,6 +472,7 @@
 
     function restorePlateLists(experiment) {
         experiment.steps.filter(step => step.type === "plate_layout").forEach(step => {
+            step.plates.forEach(plate => { if (!plate.id) plate.id = newPlateId(experiment); });
             for (const [key, assignmentKey] of [["cell_types", "cell"], ["treatments", "treatment"]]) {
                 if (!Array.isArray(step[key])) {
                     step[key] = [...new Set(step.plates.flatMap(plate =>
@@ -451,15 +483,224 @@
         });
     }
 
+    function renderRnaIsolation(step, card, index) {
+        const note = document.createElement("p");
+        note.textContent = "Select assigned wells from an earlier plate layout. Each well becomes one " +
+            "separate sample; pooling is not supported. Samples must already be lysed in TRIzol " +
+            "or a compatible reagent before Direct-zol. This selection does not verify transfection calculations.";
+        card.appendChild(note);
+        renderLinkedWells(step, card, index, false);
+
+        for (const [key, text] of [
+            ["lysate_volume", "Total lysate mixture per sample (µL)"],
+            ["elution_volume", "Elution water per sample (µL)"]
+        ]) {
+            const inputLabel = document.createElement("label");
+            inputLabel.textContent = text;
+            const input = document.createElement("input");
+            input.type = "number";
+            input.min = key === "lysate_volume" ? "0" : "25";
+            input.step = "any";
+            input.value = step[key];
+            input.addEventListener("input", () => { step[key] = input.value; saveDraft(); });
+            inputLabel.appendChild(input);
+            card.appendChild(inputLabel);
+        }
+        const volumeNote = document.createElement("p");
+        volumeNote.textContent = "Enter the same total pre-lysed sample volume for each selected well. " +
+            "Use at least 25 µL elution water. No volumes are inferred from the plate layout.";
+        card.appendChild(volumeNote);
+        const dnaseLabel = document.createElement("label");
+        dnaseLabel.textContent = "On-column DNase treatment";
+        const dnase = document.createElement("select");
+        for (const [value, text] of [["", "Select an option"], ["yes", "Include"], ["no", "Omit"]]) {
+            const option = document.createElement("option");
+            option.value = value;
+            option.textContent = text;
+            dnase.appendChild(option);
+        }
+        dnase.value = step.dnase;
+        dnase.addEventListener("change", () => { step.dnase = dnase.value; saveDraft(); });
+        dnaseLabel.appendChild(dnase);
+        card.appendChild(dnaseLabel);
+    }
+
+    function renderTransfectionLink(step, card, index) {
+        if (!step.link) {
+            card.appendChild(makeButton("Link plate layout", () => {
+                step.link = { source_layout_id: "", samples: [] };
+                saveDraft(); render();
+            }));
+            return;
+        }
+        const note = document.createElement("p");
+        note.className = "warning";
+        note.textContent = "The combined Word document gives one recipe per treatment, sized for one well " +
+            "per selected cell type. Decide how many separate mixes to prepare for your replicates and " +
+            "which wells receive each mix; adjust quantities for incomplete sets. Previously entered mix " +
+            "numbers are ignored. " +
+            "The standalone transfection preview still shows pooled treatment mixes; do not use its " +
+            "pooled quantities for this linked workflow. Match cell types, treatments and plate format " +
+            "to the configured protocol. Only selected wells are included.";
+        card.appendChild(note);
+        renderLinkedWells(step.link, card, index, true);
+        card.appendChild(makeButton("Unlink plate layout", () => {
+            if (!confirm("Unlink this layout? The combined document will use the original pooled-mix calculations.")) return;
+            delete step.link;
+            saveDraft(); render();
+        }));
+    }
+
+    function renderLinkedWells(step, card, index, transfectionLink) {
+        const label = document.createElement("label");
+        label.textContent = "Source plate layout";
+        const select = document.createElement("select");
+        const placeholder = document.createElement("option");
+        placeholder.value = "";
+        placeholder.textContent = "Select an earlier plate layout";
+        select.appendChild(placeholder);
+        const layouts = draft.steps.slice(0, index).filter(item => item.type === "plate_layout");
+        layouts.forEach(layout => {
+            const option = document.createElement("option");
+            option.value = layout.id;
+            option.textContent = "Step " + (draft.steps.indexOf(layout) + 1) + ": Plate layout";
+            select.appendChild(option);
+        });
+        select.value = step.source_layout_id;
+        select.addEventListener("change", () => {
+            if (step.samples.length && !confirm("Changing the source layout clears the selected wells. Continue?")) {
+                select.value = step.source_layout_id;
+                return;
+            }
+            step.source_layout_id = select.value;
+            step.samples = [];
+            saveDraft(); render();
+        });
+        label.appendChild(select);
+        card.appendChild(label);
+
+        const source = layouts.find(layout => layout.id === step.source_layout_id);
+        if (step.source_layout_id && !source) {
+            const warning = document.createElement("p");
+            warning.className = "warning";
+            warning.textContent = "The source layout is missing or no longer comes before this step. " +
+                "Restore its order or select another layout.";
+            card.appendChild(warning);
+        }
+        const selected = new Map(step.samples.map(sample => [sample.plate_id + ":" + sample.well, sample]));
+        const current = new Set();
+        if (source) {
+            source.plates.forEach((plate, plateIndex) => {
+                const group = document.createElement("div");
+                group.className = "sample-selection";
+                const title = document.createElement("strong");
+                title.textContent = `Plate ${plateIndex + 1} (${plate.format}-well)`;
+                group.appendChild(title);
+                const assignedWells = [];
+                const dimensions = plateFormats[plate.format];
+                for (let row = 0; row < dimensions.rows; row++) {
+                    for (let column = 1; column <= dimensions.columns; column++) {
+                        const well = String.fromCharCode(65 + row) + column;
+                        const assignment = plate.wells[well];
+                        if (!assignment) continue;
+                        assignedWells.push(well);
+                        const key = plate.id + ":" + well;
+                        current.add(key);
+                        const snapshot = selected.get(key);
+                        const changed = snapshot && (snapshot.plate_format !== plate.format ||
+                            snapshot.cell !== assignment.cell || snapshot.treatment !== assignment.treatment);
+                        const wellLabel = document.createElement("label");
+                        const checkbox = document.createElement("input");
+                        checkbox.type = "checkbox";
+                        checkbox.checked = Boolean(snapshot);
+                        checkbox.addEventListener("change", () => {
+                            step.samples = step.samples.filter(sample =>
+                                sample.plate_id !== plate.id || sample.well !== well);
+                            if (checkbox.checked) {
+                                step.samples.push({ plate_id: plate.id, plate_format: plate.format, well,
+                                    cell: assignment.cell, treatment: assignment.treatment });
+                            }
+                            saveDraft(); render();
+                        });
+                        wellLabel.appendChild(checkbox);
+                        wellLabel.appendChild(document.createTextNode(
+                            `${well}: ${assignment.cell || "Cell type not assigned"} / ` +
+                            `${assignment.treatment || "Treatment not assigned"}` +
+                            (changed ? " — changed since selection; deselect and reselect to confirm" : "")
+                        ));
+                        group.appendChild(wellLabel);
+                    }
+                }
+                group.appendChild(makeButton(`Select all assigned wells on plate ${plateIndex + 1}`, () => {
+                    for (const well of assignedWells) {
+                        if (selected.has(plate.id + ":" + well)) continue;
+                        const assignment = plate.wells[well];
+                        step.samples.push({ plate_id: plate.id, plate_format: plate.format, well,
+                            cell: assignment.cell, treatment: assignment.treatment });
+                    }
+                    saveDraft(); render();
+                }, assignedWells.length === 0));
+                group.appendChild(makeButton(`Clear selected wells on plate ${plateIndex + 1}`, () => {
+                    step.samples = step.samples.filter(sample => sample.plate_id !== plate.id);
+                    saveDraft(); render();
+                }));
+                card.appendChild(group);
+            });
+        }
+        const missing = step.samples.filter(sample => !current.has(sample.plate_id + ":" + sample.well));
+        if (missing.length && source) {
+            const warning = document.createElement("p");
+            warning.className = "warning";
+            warning.textContent = `${missing.length} selected well(s) were removed or cleared. ` +
+                "Remove these outdated selections before exporting.";
+            card.appendChild(warning);
+            card.appendChild(makeButton("Remove outdated selections", () => {
+                step.samples = step.samples.filter(sample => current.has(sample.plate_id + ":" + sample.well));
+                saveDraft(); render();
+            }));
+        }
+        const count = document.createElement("p");
+        count.textContent = `${step.samples.length} selected well(s); ` +
+            (transfectionLink ? "repeated cell type / treatment combinations share a recipe. " : "one sample per well. ") +
+            "Review all assignments and sample identities before export.";
+        card.appendChild(count);
+    }
+
     function combineBackgroundAndAim(experiment) {
         experiment.background = [experiment.background, experiment.aim]
             .filter(value => value.trim()).join("\n\n");
         experiment.aim = "";
     }
 
+    function refreshTransfectionSources() {
+        const select = document.getElementById("transfection-source");
+        const previous = select.value;
+        const method = document.getElementById("transfection-method").value;
+        select.replaceChildren();
+        const independent = document.createElement("option");
+        independent.value = "";
+        independent.textContent = "No layout (configure independently)";
+        select.appendChild(independent);
+        draft.steps.forEach((step, index) => {
+            if (step.type !== "plate_layout") return;
+            const formats = [...new Set(step.plates.filter(plate =>
+                Object.keys(plate.wells).length &&
+                transfectionFormats[method].includes(plate.format + "_well_plate")
+            ).map(plate => plate.format))];
+            formats.forEach(format => {
+                const option = document.createElement("option");
+                option.value = JSON.stringify([step.id, format]);
+                option.textContent = `Step ${index + 1}: Plate layout (${format}-well)`;
+                select.appendChild(option);
+            });
+        });
+        if (Array.from(select.options).some(option => option.value === previous)) select.value = previous;
+    }
+
     function render() {
         fields.forEach(key => { document.getElementById(key).value = draft[key]; });
         stepsContainer.replaceChildren();
+        refreshTransfectionSources();
         if (!draft.steps.length) {
             stepsContainer.textContent = "No steps added yet.";
             return;
@@ -467,22 +708,34 @@
         draft.steps.forEach((step, index) => {
             const card = document.createElement("div");
             card.className = "step";
+            card.dataset.stepId = step.id;
             const heading = document.createElement("h3");
             heading.textContent = "Step " + (index + 1) + ": " +
                 (step.type === "custom" ? "Custom method" :
-                    step.type === "plate_layout" ? "Plate layout" : "Cell transfection - " + labels[step.method]);
+                    step.type === "plate_layout" ? "Plate layout" :
+                        step.type === "rna_isolation" ? "RNA isolation - Direct-zol" :
+                            "Cell transfection - " + labels[step.method]);
             card.appendChild(heading);
             if (step.type === "custom") {
                 card.appendChild(stepInput(step, "name", "Step name", "input"));
                 card.appendChild(stepInput(step, "instructions", "Instructions", "textarea"));
             } else if (step.type === "plate_layout") {
                 renderPlateLayout(step, card);
+            } else if (step.type === "rna_isolation") {
+                const content = document.createElement("div");
+                content.className = "linked-content";
+                renderRnaIsolation(step, content, index);
+                card.appendChild(content);
             } else {
                 const text = document.createElement("p");
                 const nameField = step.fields.find(([key]) => key === "protocol_name");
                 text.textContent = "Configured protocol: " + (nameField ? nameField[1] : labels[step.method]);
                 card.appendChild(text);
                 card.appendChild(makeButton("Edit transfection", () => configure(step.method, step)));
+                const content = document.createElement("div");
+                content.className = "linked-content";
+                renderTransfectionLink(step, content, index);
+                card.appendChild(content);
             }
             card.appendChild(makeButton("Move up", () => {
                 [draft.steps[index - 1], draft.steps[index]] = [draft.steps[index], draft.steps[index - 1]];
@@ -555,7 +808,49 @@
         saveDraft(); render();
     });
     document.getElementById("add-transfection").addEventListener("click", () => {
-        configure(document.getElementById("transfection-method").value);
+        const method = document.getElementById("transfection-method").value;
+        const sourceValue = document.getElementById("transfection-source").value;
+        if (!sourceValue) {
+            configure(method);
+            return;
+        }
+        const [layoutId, format] = JSON.parse(sourceValue);
+        const layout = draft.steps.find(step => step.id === layoutId && step.type === "plate_layout");
+        if (!layout) {
+            showError("The selected plate layout no longer exists.");
+            return;
+        }
+        const samples = [];
+        for (const plate of layout.plates.filter(item => item.format === format)) {
+            for (const [well, assignment] of Object.entries(plate.wells)) {
+                if (!assignment.cell || !assignment.treatment) {
+                    showError("Assign both a cell type and treatment to every assigned well in the selected format before continuing.");
+                    return;
+                }
+                samples.push({ plate_id: plate.id, plate_format: plate.format, well,
+                    cell: assignment.cell, treatment: assignment.treatment });
+            }
+        }
+        if (!samples.length) {
+            showError("Assign at least one well before configuring transfection from a layout.");
+            return;
+        }
+        configure(method, null, {
+            link: { source_layout_id: layoutId, samples },
+            prefill: {
+                strains: [...new Set(samples.map(sample => sample.cell))],
+                treatments: [...new Set(samples.map(sample => sample.treatment))],
+                cultureFormat: format + "_well_plate"
+            }
+        });
+    });
+    document.getElementById("transfection-method").addEventListener("change", refreshTransfectionSources);
+    document.getElementById("add-rna-isolation").addEventListener("click", () => {
+        draft.steps.push({
+            id: newId(), type: "rna_isolation", source_layout_id: "", samples: [],
+            lysate_volume: "", elution_volume: "", dnase: ""
+        });
+        saveDraft(); render();
     });
     document.getElementById("save-file").addEventListener("click", () => {
         if (hasPendingListInputs()) return;

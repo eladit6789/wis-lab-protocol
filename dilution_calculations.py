@@ -32,29 +32,30 @@ class DilutionCalculations:
             self.samples.append(sample)
 
     @staticmethod
-    def _validate_sample(sample: dict) -> None:
+    def _validate_sample(sample: dict, volume_key: str = "v2") -> None:
         """Validate sample parameters."""
-        required_keys = ["name", "c1", "v2", "c2"]
+        required_keys = ["name", "c1", volume_key, "c2"]
         for key in required_keys:
             if key not in sample:
                 raise DilutionCalculationError(f"Sample missing required key: {key}")
         
         try:
             c1 = float(sample["c1"])
-            v2 = float(sample["v2"])
+            volume = float(sample[volume_key])
             c2 = float(sample["c2"])
         except (ValueError, TypeError):
             raise DilutionCalculationError("Concentrations and volumes must be numeric")
 
-        if not all(math.isfinite(value) for value in (c1, c2, v2)):
+        if not all(math.isfinite(value) for value in (c1, c2, volume)):
             raise DilutionCalculationError("Concentrations and volumes must be finite")
         if sample.get("unit", "ng/µL") not in ("ng/µL", "µM"):
             raise DilutionCalculationError("Invalid concentration unit")
 
         if c1 <= 0:
             raise DilutionCalculationError(f"Initial concentration must be positive: {c1}")
-        if v2 <= 0:
-            raise DilutionCalculationError(f"Final volume must be positive: {v2}")
+        if volume <= 0:
+            label = "Initial" if volume_key == "v1" else "Final"
+            raise DilutionCalculationError(f"{label} volume must be positive: {volume}")
         if c2 <= 0:
             raise DilutionCalculationError(f"Final concentration must be positive: {c2}")
         if c2 > c1:
@@ -62,6 +63,24 @@ class DilutionCalculations:
                 f"Final concentration ({c2}) cannot be greater than "
                 f"initial concentration ({c1})"
             )
+
+    @staticmethod
+    def calculate_water_to_add(sample: dict) -> dict:
+        """Calculate water to add to the entire existing sample, in µL."""
+        DilutionCalculations._validate_sample(sample, volume_key="v1")
+        c1 = float(sample["c1"])
+        c2 = float(sample["c2"])
+        v1 = float(sample["v1"])
+        water = v1 * ((c1 - c2) / c2)
+        final_volume = v1 + water
+        if not math.isfinite(water) or not math.isfinite(final_volume):
+            raise DilutionCalculationError("Calculated volume is too large")
+        return {
+            "water": format(water, ".6g"),
+            "final_volume": format(final_volume, ".6g"),
+            "c2": sample["c2"],
+            "unit": sample.get("unit", "ng/µL"),
+        }
 
     def calculate_dilution(self, sample: dict) -> dict:
         """

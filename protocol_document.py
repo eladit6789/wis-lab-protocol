@@ -113,7 +113,8 @@ def _add_experimental_overview(document, protocol, available_width):
         ("Cell strains", ", ".join(protocol["submitted_strains"])),
         ("Treatments", ", ".join(protocol["submitted_treatments"])),
         ("Culture format", protocol["culture_format_settings"]["label"]),
-        ("Technical replicates per group", replicate_summary),
+        ("Selected wells per cell type / treatment" if protocol.get("representative_mixes")
+         else "Technical replicates per group", replicate_summary),
         ("Experimental wells", str(protocol["total_wells"])),
         ("Plates or dishes required", protocol["culture_unit_count_label"])
     )
@@ -203,7 +204,8 @@ def add_plate_layout(document, plate_layouts, available_width):
 
 def _add_reagent_table(
     document, treatment_config, preparation_excess_percent, available_width,
-    reagent_name="JetPRIME", buffer_name="Buffer", is_hbs=False
+    reagent_name="JetPRIME", buffer_name="Buffer", is_hbs=False,
+    representative_mixes=False
 ):
     master_mix = treatment_config["master_mix"]
     table = document.add_table(rows=1, cols=5)
@@ -212,7 +214,8 @@ def _add_reagent_table(
         "Stock concentration\n(ng/µL)",
         "Amount per well\n(ng)",
         "Volume per well\n(µL)",
-        "Total volume to prepare\n(µL)"
+        ("Volume per representative mix\n(µL)" if representative_mixes
+         else "Total volume to prepare\n(µL)")
     )
     for cell, text in zip(table.rows[0].cells, headers):
         cell.text = text
@@ -267,7 +270,7 @@ def _add_reagent_table(
     note.paragraph_format.space_after = Pt(5)
     note.add_run(
         f'Prepare {_format_number(master_mix["preparation_wells"])} '
-        f'reaction-equivalents; '
+        f'reaction-equivalents{" per representative mix" if representative_mixes else ""}; '
         f'totals include {preparation_excess_percent:g}% preparation excess.'
     )
 
@@ -360,9 +363,21 @@ def create_protocol_document(protocol):
     _add_experimental_overview(document, protocol, available_width)
 
     document.add_heading("2. Reagent Preparation", level=1)
+    if protocol.get("representative_mixes"):
+        document.add_paragraph(
+            "Each recipe is for one mix covering one well per selected cell type for that treatment, "
+            "not all selected wells. Decide how many separate mixes to prepare for your replicates "
+            "and which wells receive each mix. Adjust the recipe for incomplete sets. "
+            "Confirm that the listed volumes can be measured with the available equipment."
+        )
     for mix_number, config in enumerate(protocol["treatment_configs"], start=1):
         document.add_heading(
-            f'Master Mix {mix_number} – {config["treatment"]}',
+            (f'Recipe {mix_number} – {config["treatment"]} '
+             f'({config["number_of_wells"]} '
+             f'{"well" if config["number_of_wells"] == 1 else "wells"} per representative mix: '
+             f'{", ".join(config["mix_cell_types"])})'
+             if protocol.get("representative_mixes")
+             else f'Master Mix {mix_number} – {config["treatment"]}'),
             level=2
         )
         master_mix = config["master_mix"]
@@ -383,7 +398,8 @@ def create_protocol_document(protocol):
             protocol["culture_format_settings"].get(
                 "buffer_name", "Buffer"
             ),
-            protocol.get("method_id") == "hbs"
+            protocol.get("method_id") == "hbs",
+            protocol.get("representative_mixes", False)
         )
 
     document.add_heading("3. Procedure", level=1)

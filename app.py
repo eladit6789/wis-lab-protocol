@@ -311,7 +311,142 @@ def new_protocol():
 
 @app.route("/experiment")
 def experiment_builder():
-    return render_template("experiment_builder.html", plate_formats=PLATE_FORMATS)
+    transfection_formats = {
+        method: list(_load_method_template(method)["manufacturer_settings"]["culture_formats"])
+        for method in METHOD_TEMPLATE_FILES
+    }
+    return render_template(
+        "experiment_builder.html", plate_formats=PLATE_FORMATS,
+        transfection_formats=transfection_formats
+    )
+
+
+def _direct_zol_from_values(values, num_samples):
+    try:
+        lysate_volume = float(values["lysate_volume"])
+        elution_volume = float(values["elution_volume"])
+    except (ValueError, TypeError):
+        raise ValueError("Enter numeric lysate and elution volumes.")
+    if values["dnase"] not in ("yes", "no"):
+        raise ValueError("Select whether to include DNase treatment.")
+    return build_direct_zol_protocol(
+        num_samples, lysate_volume, elution_volume, values["dnase"] == "yes"
+    )
+
+
+def _linked_wells(link, steps, index, require_complete):
+    if (not isinstance(link, dict) or not isinstance(link.get("source_layout_id"), str)
+            or not isinstance(link.get("samples"), list) or len(link["samples"]) > 19200):
+        raise ValueError(f"Step {index}: invalid linked well selection.")
+    samples = link["samples"]
+    if any(not isinstance(sample, dict) or
+           any(not isinstance(sample.get(key), str) for key in
+               ("plate_id", "plate_format", "well", "cell", "treatment")) or
+           not sample["plate_id"] or not sample["well"] for sample in samples):
+        raise ValueError(f"Step {index}: invalid sample selection.")
+    keys = [(sample["plate_id"], sample["well"]) for sample in samples]
+    if len(keys) != len(set(keys)):
+        raise ValueError(f"Step {index}: a well cannot be selected more than once.")
+    if not require_complete:
+        return None
+    source_index = next((i for i, candidate in enumerate(steps[:index - 1])
+                         if candidate["id"] == link["source_layout_id"]
+                         and candidate["type"] == "plate_layout"), None)
+    if source_index is None:
+        raise ValueError(f"Step {index}: select a plate layout earlier in the experiment.")
+    if not samples:
+        raise ValueError(f"Step {index}: select at least one assigned well.")
+    plates = steps[source_index]["plates"]
+    plates_by_id = {plate.get("id"): (i, plate) for i, plate in enumerate(plates, 1)
+                    if plate.get("id")}
+    linked_samples = []
+    for sample in samples:
+        source = plates_by_id.get(sample["plate_id"])
+        assignment = source[1]["wells"].get(sample["well"]) if source else None
+        if (not assignment or source[1]["format"] != sample["plate_format"] or
+                assignment["cell"] != sample["cell"] or
+                assignment["treatment"] != sample["treatment"]):
+            raise ValueError(
+                f"Step {index}: a selected well has changed or was removed; "
+                "review and reselect it before export."
+            )
+        linked_samples.append({
+            "plate": source[0], "plate_format": sample["plate_format"],
+            "well": sample["well"], "cell": sample["cell"],
+            "treatment": sample["treatment"],
+        })
+    return {"source_step": source_index + 1, "samples": linked_samples}
+
+
+def _link_transfection_to_wells(protocol, link, index):
+    samples = link["samples"]
+    if any(not sample["cell"] or not sample["treatment"] for sample in samples):
+        raise ValueError(f"Step {index}: assign both a cell type and treatment to every selected well.")
+    if any(protocol["culture_format"] != f'{sample["plate_format"]}_well_plate'
+           for sample in samples):
+        raise ValueError(f"Step {index}: selected plate formats must match the transfection culture format.")
+    strains = protocol["submitted_strains"]
+    treatments = protocol["submitted_treatments"]
+    if len(strains) != len(set(strains)) or len(treatments) != len(set(treatments)):
+        raise ValueError(f"Step {index}: transfection cell types and treatments must be unique.")
+    if any(sample["cell"] not in strains or sample["treatment"] not in treatments
+           for sample in samples):
+        raise ValueError(
+            f"Step {index}: every selected cell type and treatment must match the configured transfection."
+        )
+    group_counts = {}
+    for sample in samples:
+        key = (sample["cell"], sample["treatment"])
+        group_counts[key] = group_counts.get(key, 0) + 1
+    protocol["experimental_groups"] = [
+        {"strain": strain, "treatment": treatment, "technical_replicates": count}
+        for (strain, treatment), count in group_counts.items()
+    ]
+    protocol["submitted_strains"] = list(dict.fromkeys(sample["cell"] for sample in samples))
+    protocol["submitted_treatments"] = list(dict.fromkeys(sample["treatment"] for sample in samples))
+    protocol["total_wells"] = len(samples)
+    protocol["culture_unit_count"] = len({sample["plate"] for sample in samples})
+    protocol["culture_unit_count_label"] = _culture_unit_count_label(
+        protocol["culture_unit_count"], protocol["culture_format_settings"]
+    )
+    protocol["representative_mixes"] = True
+    configs = []
+    for config in protocol["treatment_configs"]:
+        cell_types = list(dict.fromkeys(
+            sample["cell"] for sample in samples
+            if sample["treatment"] == config["treatment"]
+        ))
+        if not cell_types:
+            continue
+        well_count = len(cell_types)
+        acids = config["nucleic_acids"]
+        excess = protocol["preparation_excess_percent"]
+        target = protocol["target_total_acid_ng"]
+        empty_vector = protocol["empty_vector_concentration"]
+        if protocol["method_id"] == "hbs":
+            mix = calculate_hbs_master_mix(acids, well_count, excess, target, empty_vector)
+        elif protocol["method_id"] == "jetpei":
+            mix = calculate_jetpei_master_mix(
+                acids, well_count, excess, protocol["culture_format_settings"],
+                protocol["jetpei_diluent_per_tube_ul"], target, empty_vector
+            )
+        else:
+            mix = calculate_group_master_mix(
+                acids, well_count, protocol["reagent_ratio"], excess,
+                protocol["culture_format_settings"]["buffer_volume_per_reaction_ul"],
+                target, empty_vector
+            )
+        configs.append({
+            **config, "number_of_wells": well_count, "mix_cell_types": cell_types,
+            "master_mix": mix
+        })
+    protocol["treatment_configs"] = configs
+    protocol["procedure_steps"] = (
+        build_hbs_procedure(protocol) if protocol["method_id"] == "hbs"
+        else build_jetpei_procedure(protocol) if protocol["method_id"] == "jetpei"
+        else build_jetprime_procedure(protocol, protocol["manufacturer_settings"])
+    )
+    protocol["linked_wells"] = link
 
 
 def _validate_experiment(data, require_complete=False):
@@ -352,9 +487,14 @@ def _validate_experiment(data, require_complete=False):
                              if key not in ("stage", "action"))
             form["stage"] = "generate_protocol"
             try:
-                contexts.append(_transfection_response(method_id, form, "POST", True))
+                context = _transfection_response(method_id, form, "POST", True)
             except ValueError as exc:
                 raise ValueError(f"Step {index}: {exc}") from exc
+            if "link" in step:
+                linked = _linked_wells(step["link"], steps, index, require_complete)
+                if linked is not None:
+                    _link_transfection_to_wells(context, linked, index)
+            contexts.append(context)
         elif step.get("type") == "plate_layout":
             try:
                 layouts = build_manual_plate_layouts(step.get("plates"))
@@ -376,7 +516,24 @@ def _validate_experiment(data, require_complete=False):
                         )
             if require_complete and not layouts:
                 raise ValueError(f"Step {index}: add at least one plate.")
+            plate_ids = [plate["id"] for plate in step["plates"] if "id" in plate]
+            if (any(not isinstance(plate_id, str) or not plate_id for plate_id in plate_ids)
+                    or len(plate_ids) != len(set(plate_ids))):
+                raise ValueError(f"Step {index}: invalid or duplicate plate ID.")
             contexts.append(layouts)
+        elif step.get("type") == "rna_isolation":
+            if any(not isinstance(step.get(key), str) for key in
+                   ("lysate_volume", "elution_volume", "dnase")):
+                raise ValueError(f"Step {index}: invalid RNA isolation data.")
+            linked = _linked_wells(step, steps, index, require_complete)
+            if linked is None:
+                contexts.append(None)
+                continue
+            try:
+                protocol = _direct_zol_from_values(step, len(linked["samples"]))
+            except ValueError as exc:
+                raise ValueError(f"Step {index}: {exc}") from exc
+            contexts.append({**linked, "protocol": protocol})
         else:
             raise ValueError(f"Step {index}: unknown step type.")
     return contexts
@@ -1036,15 +1193,9 @@ def direct_zol():
         try:
             try:
                 num_samples = int(values["num_samples"])
-                lysate_volume = float(values["lysate_volume"])
-                elution_volume = float(values["elution_volume"])
             except ValueError:
                 raise ValueError("Enter a whole sample count and numeric volumes.")
-            if values["dnase"] not in ("yes", "no"):
-                raise ValueError("Select whether to include DNase treatment.")
-            protocol = build_direct_zol_protocol(
-                num_samples, lysate_volume, elution_volume, values["dnase"] == "yes"
-            )
+            protocol = _direct_zol_from_values(values, num_samples)
             if request.form.get("action") == "download_docx":
                 output = io.BytesIO()
                 create_direct_zol_document(protocol).save(output)
@@ -1059,6 +1210,32 @@ def direct_zol():
             error_message = str(exc)
     return render_template(
         "direct_zol.html", values=values, protocol=protocol, error_message=error_message
+    )
+
+
+@app.route("/dilution/water", methods=["POST"])
+def dilution_water_to_add():
+    """Calculate how much water to add to an existing sample."""
+    water_sample = {
+        "name": "Existing sample",
+        "c1": request.form.get("c1", "").strip(),
+        "c2": request.form.get("c2", "").strip(),
+        "v1": request.form.get("v1", "").strip(),
+        "unit": request.form.get("unit", "ng/µL").strip(),
+    }
+    water_result = None
+    water_error = ""
+    try:
+        water_result = DilutionCalculations.calculate_water_to_add(water_sample)
+    except DilutionCalculationError as exc:
+        water_error = str(exc)
+    return render_template(
+        "dilution_template.html",
+        num_samples=1,
+        samples=[],
+        water_sample=water_sample,
+        water_result=water_result,
+        water_error=water_error,
     )
 
 

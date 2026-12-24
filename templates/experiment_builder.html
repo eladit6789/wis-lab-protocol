@@ -30,10 +30,10 @@
         .builder-page input:focus, .builder-page textarea:focus, .builder-page select:focus { border-color: var(--lab-accent); }
         .builder-page .secondary-button { background: white; border-color: #b8cbce; color: var(--lab-accent-dark); }
         .builder-page button.secondary-button:hover:not(:disabled) { background: #e7f2f1; border-color: var(--lab-accent); color: var(--lab-accent-dark); }
-        .builder-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; margin-top: 18px; }
+        .builder-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); align-items: start; gap: 12px; margin-top: 18px; }
         .builder-action { display: flex; flex-direction: column; align-items: flex-start; border: 1px solid var(--lab-border); border-radius: 9px; background: #f8fbfb; padding: 16px; }
         .builder-action h3 { font-size: 1rem; margin: 0; }
-        .builder-action p { color: var(--lab-muted); font-size: 0.9rem; margin: 6px 0 12px; flex: 1; }
+        .builder-action p { color: var(--lab-muted); font-size: 0.9rem; margin: 6px 0 12px; }
         .builder-action label { margin-top: 0; }
         .builder-action select { width: 100%; }
         .builder-action button { margin-top: 12px; }
@@ -64,6 +64,9 @@
         .plate-grid .well { min-width: 70px; min-height: 46px; white-space: pre-line; font-size: 0.75rem; user-select: none; -webkit-user-select: none; }
         .builder-page .plate-grid .well.assigned { background: #c9e6d6; }
         .plate-grid .well[aria-pressed=true] { outline: 3px solid #b65c00; outline-offset: -3px; }
+        .sample-selection { border: 1px solid var(--lab-border); border-radius: 7px; padding: 12px; margin: 12px 0; }
+        .sample-selection label { font-weight: normal; margin: 6px 0; }
+        .sample-selection input { margin-right: 8px; }
         @media (max-width: 600px) {
             .builder-main { padding: 30px 16px 48px; }
             .builder-section { padding: 20px; }
@@ -116,7 +119,19 @@
                         <option value="hbs">HBS / CaCl2</option>
                         <option value="jetpei">jetPEI / PEI</option>
                     </select>
+                    <label for="transfection-source">Start from plate layout (optional)</label>
+                    <select id="transfection-source">
+                        <option value="">No layout (configure independently)</option>
+                    </select>
+                    <p>Select a layout to prefill cell types, treatments and plate format. Only formats
+                        supported by the selected method are listed. Assigned wells must have both a cell
+                        type and treatment; you can adjust the selection afterwards.</p>
                     <button type="button" id="add-transfection" class="secondary-button">Configure transfection</button>
+                </div>
+                <div class="builder-action">
+                    <h3>RNA isolation</h3>
+                    <p>Select wells from a plate layout as separate samples for Direct-zol.</p>
+                    <button type="button" id="add-rna-isolation" class="secondary-button">Add RNA isolation</button>
                 </div>
                 <div class="builder-action">
                     <h3>Custom step</h3>
@@ -146,6 +161,7 @@
         </section>
     </main>
     <script id="plate-formats" type="application/json">{{ plate_formats|tojson }}</script>
+    <script id="transfection-formats" type="application/json">{{ transfection_formats|tojson }}</script>
     <script src="{{ url_for('static', filename='experiment_builder.js') }}"></script>
 </body>
 </html>

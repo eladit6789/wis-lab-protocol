@@ -83,7 +83,7 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='site.css') }}">
 </head>
 
-<body>
+<body data-method-id="{{ method_id }}">
     {% include "site_nav.html" %}
     <header>
         <h1>{{ protocol_name }}</h1>
@@ -388,6 +388,7 @@
     </button>
     <div id="experiment-message" class="warning" role="alert" hidden></div>
     <p><a href="/new-protocol">Create another protocol</a></p>
+    <script src="{{ url_for('static', filename='transfection_link_notice.js') }}"></script>
     <script src="{{ url_for('static', filename='experiment_return.js') }}"></script>
 </body>
 </html>

@@ -64,13 +64,18 @@ def build_jetpei_procedure(protocol):
             "in standard medium. "
             + ("Gently rock each dish in a figure-8 pattern. " if is_10cm else
                "Mix gently. ")
-            + "The calculated volume includes all components; preparation "
-            "excess remains in the master mix."
+            + "The calculated volume includes all components; preparation excess remains in "
+            + ("each separate mix." if protocol.get("representative_mixes") else "the master mix.")
         )
         steps.append(_step(
             f'Prepare {config["treatment"]}',
-            f'Prepare {mix["preparation_wells"]:g} reaction-equivalents for '
-            f'{config["number_of_wells"]} vessels, including the selected excess.',
+            (f'For one representative mix covering {config["number_of_wells"]} '
+             f'{"vessel" if config["number_of_wells"] == 1 else "vessels"}, '
+             f'prepare {mix["preparation_wells"]:g} reaction-equivalents, including excess. '
+             "Decide how many separate mixes are needed; adjust for incomplete sets."
+             if protocol.get("representative_mixes") else
+             f'Prepare {mix["preparation_wells"]:g} reaction-equivalents for '
+             f'{config["number_of_wells"]} vessels, including the selected excess.'),
             additions
         ))
     if is_10cm:

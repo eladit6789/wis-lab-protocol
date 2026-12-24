@@ -196,6 +196,35 @@ class DilutionCalculationTests(unittest.TestCase):
             with self.subTest(field=field), self.assertRaises(DilutionCalculationError):
                 DilutionCalculations([{**sample, field: value}])
 
+    def test_water_for_existing_sample(self):
+        sample = {"name": "S1", "c1": "100", "c2": "25", "v1": "10", "unit": "µM"}
+        result = DilutionCalculations.calculate_water_to_add(sample)
+        self.assertEqual(result["water"], "30")
+        self.assertEqual(result["final_volume"], "40")
+        self.assertEqual(result["unit"], "µM")
+
+        result = DilutionCalculations.calculate_water_to_add({**sample, "c2": "100"})
+        self.assertEqual(result["water"], "0")
+        self.assertEqual(result["final_volume"], "10")
+
+        result = DilutionCalculations.calculate_water_to_add(
+            {**sample, "c1": "3", "c2": "2", "v1": "0.001"}
+        )
+        self.assertEqual(result["water"], "0.0005")
+        self.assertEqual(result["final_volume"], "0.0015")
+
+    def test_existing_sample_rejects_invalid_values(self):
+        sample = {"name": "S1", "c1": "100", "c2": "10", "v1": "10"}
+        for field, value in (("c2", "101"), ("c2", "0"), ("v1", "0"),
+                             ("c1", "nan"), ("v1", "inf"), ("unit", "mM"),
+                             ("c2", "")):
+            with self.subTest(field=field, value=value), self.assertRaises(DilutionCalculationError):
+                DilutionCalculations.calculate_water_to_add({**sample, field: value})
+        with self.assertRaises(DilutionCalculationError):
+            DilutionCalculations.calculate_water_to_add(
+                {**sample, "c1": "1e308", "c2": "1e-308"}
+            )
+
 
 class DilutionFlaskRouteTests(unittest.TestCase):
     """Test dilution Flask routes."""
@@ -217,6 +246,31 @@ class DilutionFlaskRouteTests(unittest.TestCase):
         response = self.client.get('/dilution')
         self.assertIn(b'Nucleic Acid Dilution', response.data)
         self.assertIn(b'Calculate Dilution', response.data)
+        self.assertIn(b'Use all the liquid already in the tube', response.data)
+        self.assertIn(b'Choose the desired final volume and concentration', response.data)
+        self.assertIn(b'you do not need to use the entire stock', response.data)
+
+    def test_existing_sample_form_calculates_and_preserves_input(self):
+        response = self.client.post('/dilution/water', data={
+            'c1': '100', 'c2': '25', 'v1': '10', 'unit': 'µM',
+        })
+        html = response.get_data(as_text=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('Water to add: 30 µL', html)
+        self.assertIn('Final volume: 40 µL', html)
+        self.assertIn('Desired concentration: 25 µM', html)
+        self.assertIn('<option value="µM" selected>', html)
+        self.assertIn('Calculate Dilution', html)
+        self.assertIn('action="/dilution" id="dilution-form"', html)
+
+    def test_existing_sample_form_displays_errors(self):
+        response = self.client.post('/dilution/water', data={
+            'c1': '10', 'c2': '20', 'v1': '5', 'unit': 'ng/µL',
+        })
+        html = response.get_data(as_text=True)
+        self.assertIn('cannot be greater than', html)
+        self.assertIn('value="20"', html)
+        self.assertNotIn('Water to add:', html)
 
     def test_dilution_post_with_single_sample(self):
         """POST /dilution with one sample should calculate dilution."""

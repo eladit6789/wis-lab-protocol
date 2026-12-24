@@ -3,7 +3,7 @@ import unittest
 
 from docx import Document
 
-from app import app
+from app import app, _validate_experiment
 import test_hbs
 
 
@@ -201,6 +201,298 @@ class ExperimentBuilderTests(unittest.TestCase):
         self.assertEqual(layout.cell(0, 1).text, "A2\nCell type not assigned\nDrug")
         self.assertEqual(layout.cell(1, 1).text, "B2\nWT\nDrug")
         self.assertEqual(layout.cell(1, 2).text, "B3\nEmpty")
+
+    def linked_rna_steps(self):
+        layout = {
+            "id": "layout", "type": "plate_layout",
+            "plates": [
+                {"id": "plate-one", "format": "6", "wells": {
+                    "A1": {"cell": "WT", "treatment": "Control"},
+                    "A2": {"cell": "WT", "treatment": ""},
+                }},
+                {"id": "plate-two", "format": "6", "wells": {
+                    "B1": {"cell": "Mutant", "treatment": "Drug"},
+                }},
+            ],
+        }
+        rna = {
+            "id": "rna", "type": "rna_isolation", "source_layout_id": "layout",
+            "samples": [
+                {"plate_id": "plate-one", "plate_format": "6", "well": "A1",
+                 "cell": "WT", "treatment": "Control"},
+                {"plate_id": "plate-two", "plate_format": "6", "well": "B1",
+                 "cell": "Mutant", "treatment": "Drug"},
+            ],
+            "lysate_volume": "400", "elution_volume": "50", "dnase": "yes",
+        }
+        return layout, rna
+
+    def test_linked_rna_export_includes_selected_samples_and_reagent_totals(self):
+        layout, rna = self.linked_rna_steps()
+        self.experiment["steps"] = [layout, rna]
+        self.assertEqual(self.client.post("/experiment/validate", json=self.experiment).status_code, 200)
+        response = self.client.post("/experiment/download", json=self.experiment)
+        self.assertEqual(response.status_code, 200)
+        document = Document(BytesIO(response.data))
+        paragraphs = "\n".join(p.text for p in document.paragraphs)
+        self.assertIn("one separate sample per well", paragraphs)
+        self.assertIn("Samples must already be lysed", paragraphs)
+        self.assertIn("Samples: 2", paragraphs)
+        sample_table = document.tables[2]
+        self.assertEqual([cell.text for cell in sample_table.rows[1].cells],
+                         ["Sample 1", "Plate 1, A1", "WT", "Control"])
+        self.assertEqual([cell.text for cell in sample_table.rows[2].cells],
+                         ["Sample 2", "Plate 2, B1", "Mutant", "Drug"])
+        reagent_table = document.tables[3]
+        self.assertEqual([cell.text for cell in reagent_table.rows[1].cells],
+                         ["Ethanol (95–100%)", "400", "800"])
+
+    def test_linked_rna_rejects_stale_missing_or_duplicate_samples(self):
+        for change in ("changed", "removed", "format", "duplicate", "plate_id",
+                       "source", "order", "no_samples", "volume", "dnase"):
+            layout, rna = self.linked_rna_steps()
+            self.experiment["steps"] = [layout, rna]
+            if change == "changed":
+                layout["plates"][0]["wells"]["A1"]["treatment"] = "New"
+            elif change == "removed":
+                layout["plates"].pop(0)
+            elif change == "format":
+                layout["plates"][0]["format"] = "12"
+            elif change == "duplicate":
+                rna["samples"].append(dict(rna["samples"][0]))
+            elif change == "plate_id":
+                layout["plates"][1]["id"] = "plate-one"
+            elif change == "source":
+                rna["source_layout_id"] = "missing"
+            elif change == "order":
+                self.experiment["steps"] = [rna, layout]
+            elif change == "no_samples":
+                rna["samples"] = []
+            elif change == "volume":
+                rna["lysate_volume"] = ""
+            elif change == "dnase":
+                rna["dnase"] = ""
+            with self.subTest(change=change):
+                response = self.client.post("/experiment/download", json=self.experiment)
+                self.assertEqual(response.status_code, 400, response.get_json())
+
+    def test_linked_rna_plate_identity_survives_reordering(self):
+        layout, rna = self.linked_rna_steps()
+        layout["plates"].reverse()
+        self.experiment["steps"] = [layout, rna]
+        response = self.client.post("/experiment/download", json=self.experiment)
+        self.assertEqual(response.status_code, 200)
+        sample_table = Document(BytesIO(response.data)).tables[2]
+        self.assertEqual(sample_table.cell(1, 1).text, "Plate 2, A1")
+        self.assertEqual(sample_table.cell(2, 1).text, "Plate 1, B1")
+
+    def test_incomplete_rna_step_can_be_reopened_but_not_exported(self):
+        layout, rna = self.linked_rna_steps()
+        rna.update(source_layout_id="", samples=[], lysate_volume="", dnase="")
+        self.experiment["steps"] = [layout, rna]
+        self.assertEqual(self.client.post("/experiment/validate", json=self.experiment).status_code, 200)
+        self.assertEqual(self.client.post("/experiment/download", json=self.experiment).status_code, 400)
+
+    def linked_transfection_steps(self, method):
+        transfection = self.transfection_step(method)
+        layout = {
+            "id": "layout", "type": "plate_layout",
+            "plates": [{"id": "plate-one", "format": "24", "wells": {
+                "A1": {"cell": "WT", "treatment": "Renilla"},
+                "A2": {"cell": "WT", "treatment": "Renilla"},
+                "A3": {"cell": "WT", "treatment": "Renilla"},
+            }}],
+        }
+        transfection["link"] = {
+            "source_layout_id": "layout",
+            "samples": [
+                {"plate_id": "plate-one", "plate_format": "24", "well": well,
+                 "cell": "WT", "treatment": "Renilla"}
+                for well in ("A1", "A2", "A3")
+            ],
+        }
+        return layout, transfection
+
+    def test_linked_transfection_repeats_use_one_well_recipe_for_each_method(self):
+        for method in ("hbs", "jetprime", "lipofectamine", "jetpei"):
+            with self.subTest(method=method):
+                layout, step = self.linked_transfection_steps(method)
+                self.experiment["steps"] = [layout, step]
+                protocol = _validate_experiment(self.experiment, require_complete=True)[1]
+                config = protocol["treatment_configs"][0]
+                self.assertEqual(protocol["total_wells"], 3)
+                self.assertEqual(config["number_of_wells"], 1)
+                self.assertEqual(config["master_mix"]["preparation_wells"], 1)
+                for acid in config["master_mix"]["nucleic_acids"]:
+                    self.assertAlmostEqual(acid["total_volume_ul"], acid["volume_per_well_ul"])
+                response = self.client.post("/experiment/download", json=self.experiment)
+                self.assertEqual(response.status_code, 200)
+                document = Document(BytesIO(response.data))
+                text = "\n".join(p.text for p in document.paragraphs)
+                tables = "\n".join(cell.text for table in document.tables
+                                   for row in table.rows for cell in row.cells)
+                self.assertIn("1 well per representative mix", text)
+                self.assertIn("not all selected wells", text)
+                self.assertIn("Decide how many separate mixes", text)
+                self.assertNotIn("Source well", tables)
+                self.assertNotIn("Selected wells from plate layout step", text)
+                self.assertIn("the layout may show additional wells", text)
+                self.assertIn("Volume per representative mix", tables)
+                self.assertIn("Selected wells per cell type / treatment", tables)
+                firefly = next(row for table in document.tables for row in table.rows
+                               if len(row.cells) == 5 and row.cells[0].text == "Firefly")
+                self.assertEqual(firefly.cells[3].text, "1 µL")
+                self.assertEqual(firefly.cells[4].text, "1 µL")
+
+    def test_linked_transfection_recipes_cover_one_well_per_cell_type(self):
+        for method in ("hbs", "jetprime", "lipofectamine", "jetpei"):
+            with self.subTest(method=method):
+                layout, step = self.linked_transfection_steps(method)
+                for pair in step["fields"]:
+                    if pair[0] == "preparation_excess_percent":
+                        pair[1] = "10"
+                step["fields"].extend([
+                    ["strains", "Mutant 1"], ["strains", "Mutant 2"],
+                    ["treatments", "Control"], ["acid_name_1", "DNA"],
+                    ["acid_amount_1", "20"], ["acid_concentration_1", "10"],
+                ])
+                wells = {}
+                samples = []
+                for treatment_index, treatment in enumerate(("Renilla", "Control")):
+                    for replicate in range(4):
+                        for cell_index, cell in enumerate(("WT", "Mutant 1", "Mutant 2")):
+                            offset = treatment_index * 12 + replicate * 3 + cell_index
+                            well = f'{chr(65 + offset // 6)}{offset % 6 + 1}'
+                            wells[well] = {"cell": cell, "treatment": treatment}
+                            samples.append({
+                                "plate_id": "plate-one", "plate_format": "24",
+                                "well": well, "cell": cell, "treatment": treatment,
+                            })
+                layout["plates"][0]["wells"] = wells
+                step["link"]["samples"] = samples
+                self.experiment["steps"] = [layout, step]
+                protocol = _validate_experiment(self.experiment, require_complete=True)[1]
+                self.assertEqual(protocol["total_wells"], 24)
+                self.assertEqual(len(protocol["treatment_configs"]), 2)
+                for config in protocol["treatment_configs"]:
+                    self.assertEqual(config["number_of_wells"], 3)
+                    self.assertEqual(config["mix_cell_types"], ["WT", "Mutant 1", "Mutant 2"])
+                    self.assertAlmostEqual(config["master_mix"]["preparation_wells"], 3.3)
+                    for acid in config["master_mix"]["nucleic_acids"]:
+                        self.assertAlmostEqual(
+                            acid["total_volume_ul"], acid["volume_per_well_ul"] * 3.3
+                        )
+                    mix = config["master_mix"]
+                    if method == "hbs":
+                        for per_well, total in (
+                            ("water_per_well_ul", "water_total_ul"),
+                            ("cacl2_per_well_ul", "cacl2_total_ul"),
+                            ("hbs_per_well_ul", "hbs_total_ul"),
+                        ):
+                            self.assertAlmostEqual(mix[total], mix[per_well] * 3.3)
+                    else:
+                        self.assertAlmostEqual(
+                            mix["reagent_volume_ul"], mix["reagent_volume_per_well_ul"] * 3.3
+                        )
+                        self.assertAlmostEqual(
+                            mix["buffer_volume_ul"], mix["buffer_volume_per_reaction_ul"] * 3.3
+                        )
+                response = self.client.post("/experiment/download", json=self.experiment)
+                self.assertEqual(response.status_code, 200)
+                document = Document(BytesIO(response.data))
+                text = "\n".join(p.text for p in document.paragraphs)
+                tables = "\n".join(cell.text for table in document.tables
+                                   for row in table.rows for cell in row.cells)
+                self.assertEqual(text.count("3 wells per representative mix"), 2)
+                self.assertNotIn("4 separate mixes", text)
+                self.assertIn("WT / Renilla: 4", tables)
+                self.assertIn("Mutant 2 / Control: 4", tables)
+                self.assertIn("D6", tables)
+                self.assertNotIn("Plate 1, D6", tables)
+                firefly = next(row for table in document.tables for row in table.rows
+                               if len(row.cells) == 5 and row.cells[0].text == "Firefly")
+                self.assertEqual(firefly.cells[4].text, "3.3 µL")
+
+    def test_linked_transfection_handles_unequal_repeats_and_ignores_old_mix_numbers(self):
+        layout, step = self.linked_transfection_steps("jetprime")
+        step["fields"].append(["strains", "Mutant"])
+        layout["plates"][0]["wells"]["A3"]["cell"] = "Mutant"
+        step["link"]["samples"][2]["cell"] = "Mutant"
+        step["link"]["samples"][0]["mix_id"] = "99"
+        self.experiment["steps"] = [layout, step]
+        protocol = _validate_experiment(self.experiment, require_complete=True)[1]
+        config = protocol["treatment_configs"][0]
+        self.assertEqual(config["number_of_wells"], 2)
+        self.assertEqual(config["mix_cell_types"], ["WT", "Mutant"])
+        self.assertEqual(config["master_mix"]["preparation_wells"], 2)
+        self.assertEqual(
+            [group["technical_replicates"] for group in protocol["experimental_groups"]],
+            [2, 1]
+        )
+        response = self.client.post("/experiment/download", json=self.experiment)
+        self.assertEqual(response.status_code, 200)
+        text = "\n".join(p.text for p in Document(BytesIO(response.data)).paragraphs)
+        self.assertIn("adjust quantities for incomplete sets", text)
+        self.assertNotIn("Mix 99", text)
+
+    def test_linked_transfection_checks_assignments_and_plate_format(self):
+        for change in ("changed", "missing_cell", "unknown_treatment", "format",
+                       "source", "no_samples", "duplicate", "order"):
+            layout, step = self.linked_transfection_steps("jetprime")
+            self.experiment["steps"] = [layout, step]
+            if change == "changed":
+                layout["plates"][0]["wells"]["A1"]["treatment"] = "New"
+            elif change == "missing_cell":
+                layout["plates"][0]["wells"]["A1"]["cell"] = ""
+                step["link"]["samples"][0]["cell"] = ""
+            elif change == "unknown_treatment":
+                layout["plates"][0]["wells"]["A1"]["treatment"] = "New"
+                step["link"]["samples"][0]["treatment"] = "New"
+            elif change == "format":
+                layout["plates"][0]["format"] = "12"
+                for sample in step["link"]["samples"]:
+                    sample["plate_format"] = "12"
+            elif change == "source":
+                step["link"]["source_layout_id"] = "missing"
+            elif change == "no_samples":
+                step["link"]["samples"] = []
+            elif change == "duplicate":
+                step["link"]["samples"].append(dict(step["link"]["samples"][0]))
+            elif change == "order":
+                self.experiment["steps"] = [step, layout]
+            with self.subTest(change=change):
+                response = self.client.post("/experiment/download", json=self.experiment)
+                self.assertEqual(response.status_code, 400, response.get_json())
+
+    def test_linked_transfection_counts_only_selected_groups_with_per_mix_excess(self):
+        layout, step = self.linked_transfection_steps("jetprime")
+        for pair in step["fields"]:
+            if pair[0] == "preparation_excess_percent":
+                pair[1] = "10"
+        step["fields"].extend([
+            ["strains", "Mutant"], ["treatments", "Control"],
+            ["acid_name_1", "DNA"], ["acid_amount_1", "20"],
+            ["acid_concentration_1", "10"],
+        ])
+        layout["plates"][0]["wells"]["A3"] = {"cell": "Mutant", "treatment": "Control"}
+        step["link"]["samples"][2].update(cell="Mutant", treatment="Control")
+        self.experiment["steps"] = [layout, step]
+        protocol = _validate_experiment(self.experiment, require_complete=True)[1]
+        self.assertEqual(
+            [(group["strain"], group["treatment"], group["technical_replicates"])
+             for group in protocol["experimental_groups"]],
+            [("WT", "Renilla", 2), ("Mutant", "Control", 1)]
+        )
+        self.assertEqual([config["number_of_wells"] for config in protocol["treatment_configs"]], [1, 1])
+        for config in protocol["treatment_configs"]:
+            self.assertAlmostEqual(config["master_mix"]["preparation_wells"], 1.1)
+            for acid in config["master_mix"]["nucleic_acids"]:
+                self.assertAlmostEqual(acid["total_volume_ul"], acid["volume_per_well_ul"] * 1.1)
+        document = Document(BytesIO(self.client.post("/experiment/download", json=self.experiment).data))
+        firefly = next(row for table in document.tables for row in table.rows
+                       if len(row.cells) == 5 and row.cells[0].text == "Firefly")
+        self.assertEqual(firefly.cells[3].text, "1 µL")
+        self.assertEqual(firefly.cells[4].text, "1.1 µL")
 
     def test_empty_optional_sections_are_omitted_from_word_document(self):
         self.experiment["steps"] = [

@@ -94,9 +94,12 @@ def build_jetprime_procedure(protocol, manufacturer_settings):
         ])
     procedures.append(_step("Seed cells", seed_details, seed_substeps))
 
-    dna_substeps = [
-        [_segment("Prepare a separate mixture for each treatment.")]
-    ]
+    representative_mixes = protocol.get("representative_mixes", False)
+    dna_substeps = [[_segment(
+        "Each treatment recipe covers one well per selected cell type. Decide how many "
+        "separate mixes are needed and adjust quantities for incomplete sets."
+        if representative_mixes else "Prepare a separate mixture for each treatment."
+    )]]
     ready_dilutions = []
     for config in protocol["treatment_configs"]:
         acids = config["master_mix"]["nucleic_acids"]
@@ -187,8 +190,10 @@ def build_jetprime_procedure(protocol, manufacturer_settings):
                         f'{", ".join(str(value) for value in optimization_volumes)} '
                         "µL. Prepare these as separate conditions. The source "
                         f'standard mix supports {wells_per_condition} well(s) '
-                        "per condition; calculations here scale to the entered "
-                        "well count and preparation excess."
+                        "per condition; "
+                        + ("calculations here are per separate mix and include preparation excess."
+                           if representative_mixes else
+                           "calculations here scale to the entered well count and preparation excess.")
                     )
                 ])
         if dna_protocol["dna_dilution_vortex_seconds"] is not None:
@@ -210,9 +215,12 @@ def build_jetprime_procedure(protocol, manufacturer_settings):
         "Prepare nucleic acid dilutions",
         [
             _segment(
-                "Keep treatment dilutions separate and use the total "
-                "volumes shown in the reagent tables, including the "
-                "preparation excess."
+                ("Keep each separately prepared mix separate and use the representative "
+                 "volumes in the reagent tables, including preparation excess."
+                 if representative_mixes else
+                 "Keep treatment dilutions separate and use the total "
+                 "volumes shown in the reagent tables, including the "
+                 "preparation excess.")
             )
         ],
         dna_substeps
@@ -298,7 +306,8 @@ def build_jetprime_procedure(protocol, manufacturer_settings):
         "Form transfection complexes",
         [
             _segment(
-                "Follow the same order for each treatment tube."
+                ("Follow the same order for each separately prepared mix."
+                 if representative_mixes else "Follow the same order for each treatment tube.")
             )
         ],
         complex_substeps
@@ -307,8 +316,10 @@ def build_jetprime_procedure(protocol, manufacturer_settings):
     if ready_dilutions:
         add_cell_details = [
             _segment(
-                "Distribute each prepared mix only to wells assigned to its "
-                "treatment."
+                ("Distribute each separately prepared mix to the wells you have chosen "
+                 "for that treatment, using one well per cell type for the listed recipe."
+                 if representative_mixes else
+                 "Distribute each prepared mix only to wells assigned to its treatment.")
             )
         ]
         if dna_protocol.get("medium_change_required") is False:
@@ -329,8 +340,10 @@ def build_jetprime_procedure(protocol, manufacturer_settings):
                 _segment(f'{config["treatment"]}: add '),
                 _segment(f"{transfection_volume:g} µL", True),
                 _segment(
-                    " of prepared mixture to each assigned well across "
-                    "all strains receiving this treatment."
+                    (" of prepared mixture to each chosen well covered by the mix."
+                     if representative_mixes else
+                     " of prepared mixture to each assigned well across "
+                     "all strains receiving this treatment.")
                 )
             ])
     else:
