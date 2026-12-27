@@ -1,5 +1,9 @@
 from io import BytesIO
+from html.parser import HTMLParser
 import unittest
+from unittest.mock import patch
+from urllib.parse import unquote
+from xml.etree import ElementTree
 
 from docx import Document
 
@@ -15,6 +19,51 @@ class ExperimentBuilderTests(unittest.TestCase):
             "name": "Reporter experiment", "background": "Background text",
             "aim": "Measure reporter", "method": "Overall plan", "steps": []
         }
+
+    def test_pages_include_svg_favicon_in_head(self):
+        class IconParser(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.in_head = False
+                self.icons = []
+
+            def handle_starttag(self, tag, attrs):
+                if tag == "head":
+                    self.in_head = True
+                attributes = dict(attrs)
+                if self.in_head and tag == "link" and attributes.get("rel") == "icon":
+                    self.icons.append(attributes)
+
+            def handle_endtag(self, tag):
+                if tag == "head":
+                    self.in_head = False
+
+        pages = [self.client.get(path) for path in (
+            "/", "/new-protocol", "/experiment", "/transfection/hbs",
+            "/cdna", "/rna-isolation/direct-zol", "/dilution",
+        )]
+        hbs = test_hbs.HbsRouteTests()
+        hbs.setUp()
+        pages.append(self.client.post(
+            "/transfection/hbs", data={**hbs.form, "stage": "generate_protocol"}
+        ))
+        with patch("feedback._page", return_value=1), \
+             patch("feedback._approved", return_value=[]), \
+             patch("feedback._csrf_token", return_value="token"):
+            pages.append(self.client.get("/feedback"))
+
+        for response in pages:
+            with self.subTest(path=response.request.path):
+                self.assertEqual(response.status_code, 200)
+                parser = IconParser()
+                parser.feed(response.get_data(as_text=True))
+                self.assertEqual(len(parser.icons), 1)
+                icon = parser.icons[0]
+                self.assertEqual(icon["type"], "image/svg+xml")
+                self.assertTrue(icon["href"].startswith("data:image/svg+xml,"))
+                svg = ElementTree.fromstring(unquote(icon["href"].split(",", 1)[1]))
+                self.assertEqual(svg.tag, "{http://www.w3.org/2000/svg}svg")
+                self.assertEqual("".join(svg.itertext()), "\U0001f9ea")
 
     def test_navigation_is_available_and_marks_current_section(self):
         pages = {
