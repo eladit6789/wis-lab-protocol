@@ -148,6 +148,17 @@ class DilutionCalculationTests(unittest.TestCase):
         
         self.assertEqual(result["dilution_ratio_text"], "1:9")
 
+    def test_fractional_stock_to_water_ratios(self):
+        for c1, c2, expected in ((100, 40, "1:1.5"), (100, 80, "1:0.25"),
+                                 (100, 99.9, "1:0.001001")):
+            with self.subTest(c1=c1, c2=c2):
+                sample = {"name": "sample", "c1": c1, "c2": c2, "v2": 100}
+                result = DilutionCalculations([sample]).calculate_all_dilutions()[0]
+                self.assertEqual(result["dilution_ratio_text"], expected)
+                if c2 == 40:
+                    self.assertEqual(result["v1_stock"], 40)
+                    self.assertEqual(result["v_ddw"], 60)
+
     def test_no_dilution_needed(self):
         """Test when c1 == c2 (no dilution needed)."""
         calc = DilutionCalculations([{
@@ -161,6 +172,7 @@ class DilutionCalculationTests(unittest.TestCase):
         self.assertEqual(result["v1_stock"], 100)
         self.assertEqual(result["v_ddw"], 0)
         self.assertEqual(result["dilution_ratio"], 1)
+        self.assertEqual(result["dilution_ratio_text"], "1:0")
 
     def test_summarize_includes_all_samples(self):
         """Test that summarize returns all samples with dilution info."""
@@ -284,6 +296,20 @@ class DilutionFlaskRouteTests(unittest.TestCase):
         })
         self.assertEqual(response.status_code, 200)
         self.assertIn(b'Dilution Instructions', response.data)
+
+    def test_fractional_ratio_in_page_and_download(self):
+        response = self.client.post('/dilution', data={
+            'action': 'calculate', 'num_samples': '1', 'sample_0_name': 'S1',
+            'sample_0_c1': '100', 'sample_0_c2': '40', 'sample_0_v2': '100',
+        })
+        self.assertEqual(response.status_code, 200)
+        html = response.get_data(as_text=True)
+        self.assertIn('1:1.5', html)
+        parser = DownloadFormParser()
+        parser.feed(html)
+        download = self.client.post('/dilution', data=parser.fields)
+        self.assertEqual(download.status_code, 200)
+        self.assertIn('1:1.5', download.get_data(as_text=True))
 
     def test_dilution_post_with_multiple_samples(self):
         """POST /dilution with multiple samples should calculate all."""

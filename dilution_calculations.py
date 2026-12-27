@@ -99,6 +99,7 @@ class DilutionCalculations:
             - v_ddw: Volume of DDW needed (µL)
             - total_volume: Final total volume (µL)
             - dilution_ratio: Ratio expressed as c1:c2
+            - dilution_ratio_text: Stock-to-water ratio
         """
         c1 = float(sample["c1"])
         v2 = float(sample["v2"])
@@ -122,7 +123,7 @@ class DilutionCalculations:
             "v_ddw": v_ddw,
             "total_volume": v2,
             "dilution_ratio": dilution_ratio,
-            "dilution_ratio_text": f"1:{int(dilution_ratio - 1)}" if dilution_ratio > 1 else "1:1"
+            "dilution_ratio_text": f"1:{(c1 - c2) / c2:.6g}"
         }
 
     def calculate_all_dilutions(self) -> list[dict]:
